@@ -6,6 +6,9 @@ from flask import Flask, jsonify, request, session
 from integrations import appsheet, store, zalo_bot
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+# Domain website WMS đang triển khai trên PythonAnywhere.
+# Có thể ghi đè bằng biến môi trường PUBLIC_BASE_URL nếu đổi domain sau này.
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "https://winie.pythonanywhere.com").rstrip("/")
 app = Flask(__name__, static_folder=os.path.join(ROOT, "web"), static_url_path="")
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax", SESSION_COOKIE_SECURE=os.environ.get("INSECURE_COOKIE") != "1")
@@ -77,18 +80,58 @@ def zalo_webhook_set():
     try:
         if act == "delete":
             zalo_bot.call(t, "deleteWebhook"); d["secret"] = ""; store.put("zalo", d); return jsonify(ok=True, note="Đã gỡ webhook")
-        url = request.host_url.replace("http://", "https://", 1) + "webhook/zalo"
+        url = f"{PUBLIC_BASE_URL}/webhook/zalo"
         d["secret"] = secrets.token_urlsafe(32); store.put("zalo", d)
         r = zalo_bot.call(t, "setWebhook", {"url": url, "secret_token": d["secret"]})
     except zalo_bot.ZaloError as e: return err(str(e))
     return jsonify(ok=True, url=url, verify=(r or {}).get("verification", {}).get("outcome"))
 
+def handle_zalo_command(chat_id, message_text):
+    """Xử lý lệnh cơ bản; dùng chung token và webhook hiện có của WMS."""
+    raw = (message_text or "").strip()
+    if not raw.startswith("/"):
+        return False
+
+    command, _, argument = raw.partition(" ")
+    command = command.split("@", 1)[0].lower()
+    replies = {
+        "/start": "Xin chào! Mình là trợ lý kho hàng. Bạn cần tư vấn sản phẩm hoặc đặt hàng, hãy nhắn nội dung cho mình nhé.",
+        "/help": "Lệnh hỗ trợ:\n/start - Bắt đầu trò chuyện\n/help - Xem hướng dẫn\n/echo nội dung - Bot nhắc lại nội dung của bạn",
+    }
+
+    if command == "/echo":
+        reply = f"Bạn vừa nói: {argument}" if argument.strip() else "Hãy nhập nội dung phía sau lệnh /echo nhé."
+    elif command in replies:
+        reply = replies[command]
+    else:
+        return False
+
+    zalo_bot.call(store.zalo()["token"], "sendMessage", {
+        "chat_id": str(chat_id),
+        "text": reply,
+    })
+    return True
+
+
 @app.post("/webhook/zalo")
 def zalo_webhook():
     secret = store.zalo()["secret"]
-    if not secret or not hmac.compare_digest(request.headers.get("X-Bot-Api-Secret-Token", ""), secret): return jsonify(message="Unauthorized"), 403
+    if not secret or not hmac.compare_digest(request.headers.get("X-Bot-Api-Secret-Token", ""), secret):
+        return jsonify(message="Unauthorized"), 403
+
     u = zalo_bot.parse_update(request.get_json(silent=True))
-    if u and u["chat_id"]: store.add_msg(u["mid"] or secrets.token_hex(8), u["chat_id"], u["name"], u["text"])
+    if u and u.get("chat_id"):
+        # Lưu tin nhắn trước để hộp thư WMS vẫn ghi nhận đầy đủ.
+        message_text = str(u.get("text") or "")
+        store.add_msg(u.get("mid") or secrets.token_hex(8), u["chat_id"], u.get("name", "Khách Zalo"), message_text)
+
+        # Lệnh đã nhận diện sẽ được bot trả lời tự động. Tin nhắn khác vẫn nằm
+        # trong hộp thư để luồng xử lý đơn/nhân viên hiện tại tiếp tục đảm nhiệm.
+        try:
+            handle_zalo_command(u["chat_id"], message_text)
+        except zalo_bot.ZaloError:
+            app.logger.exception("Không gửi được phản hồi lệnh Zalo")
+
     return jsonify(message="Success")
 
 @app.get("/api/zalo/messages")
