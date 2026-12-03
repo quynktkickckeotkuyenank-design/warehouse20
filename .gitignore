@@ -1,6 +1,4 @@
-data/*.db
-data/*.db-journal
-.env
+instance/*
+!instance/.gitkeep
 __pycache__/
 *.pyc
-venv/

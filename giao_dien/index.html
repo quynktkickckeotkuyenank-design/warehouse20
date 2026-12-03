@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi" data-theme="">
+<head>
+<meta charset="utf-8">
+<!--SW_BASE-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smart Warehouse</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<aside>
+  <div class="logo">Smart Warehouse</div>
+  <button data-p="kpi" class="on">KPI</button>
+  <button data-p="route">Lộ trình 3D</button>
+  <button data-p="pk">Picker</button>
+  <button data-p="orders">Đơn hàng</button>
+  <button data-p="in">Nhập kho</button>
+  <button data-p="out">Xuất kho</button>
+  <button data-p="stock">Tồn kho và lô</button>
+  <button data-p="inbox">Hộp thư Zalo</button>
+  <button data-p="hub">Tích hợp</button>
+  <div class="foot"><div id="who" class="mute"></div><div id="tm" role="button" tabindex="0" class="tmb" aria-label="Đổi giao diện sáng hoặc tối"></div><form id="lo" method="post" action="/dang-xuat" style="display:none"><input type="hidden" name="_csrf" id="lo-c"><button class="b alt" style="width:100%">Đăng xuất</button></form></div>
+</aside>
+<main>
+<section id="p-route">
+  <h1>Lộ trình lấy hàng 3D</h1>
+  <div class="card"><div class="adm"><b>Đơn cần lấy:</b><div id="ol" class="tw"></div><span class="mute" id="gh"></span></div>
+  <div class="row pkrow" style="margin-top:8px"><b>Picker tham gia:</b><span id="pkl" class="row"></span></div>
+  <div class="row" style="margin-top:10px"><button class="b" id="go">Tính lộ trình và chạy</button><button class="b alt" id="rp">Chạy lại</button>
+  <label class="mute">Tốc độ <select id="sp"><option value="1">Thường</option><option value="2">Nhanh</option><option value="0.5">Chậm</option></select></label></div>
+  <p class="mute" id="rs">Chọn đơn và Picker rồi bấm tính. Kéo chuột để xoay và nghiêng kho, lăn chuột để phóng to. Hệ thống chia điểm lấy cho các Picker theo dãy kệ và số lượng. Thuật toán Nearest Neighbor chỉ là gợi ý nhanh, chưa chắc tối ưu tuyệt đối. Trang demo này không trừ kho.</p></div>
+  <div id="cv"></div>
+  <div id="pg" class="card" style="display:none;margin-top:16px"></div>
+  <div id="steps" class="grid" style="margin-top:16px"></div>
+</section>
+<section id="p-pk"><h1>Picker</h1>
+  <div class="card"><div class="row"><input id="pkn" placeholder="Tên picker mới (ví dụ: Lan)" maxlength="20"><button class="b" id="pka">Thêm picker</button></div><p class="mute" id="pkm">Mỗi lượt tính lộ trình chọn được tối đa 3 picker.</p></div>
+  <div class="card tw"><table id="pkt"></table></div>
+  <div class="card"><h3>Gửi lộ trình riêng cho từng picker</h3><ol><li>Vào <b>Lộ trình 3D</b>, chọn đơn và các picker rồi bấm <b>Tính lộ trình và chạy</b>.</li><li>Ở thẻ của từng picker, bấm <b>Sao chép link</b> rồi gửi qua Zalo cho đúng người.</li><li>Picker mở link: chỉ thấy lộ trình của mình (không thấy đơn, khách hàng hay KPI), chạm từng dòng để đánh dấu đã lấy.</li></ol>
+  <p class="mute">Link chỉ chạy được khi web đã đưa lên mạng. Dấu tích nằm trên điện thoại của picker, chưa tự gửi ngược về admin. Muốn đồng bộ thật cần máy chủ.</p></div></section>
+<section id="p-orders"><h1>Đơn hàng</h1>
+<div class="card"><h3>Tạo đơn mới</h3><p class="mute">Gõ mã hoặc tên sản phẩm rồi chọn gợi ý. Nhấn Enter ở ô số lượng để thêm dòng mới.</p><div class="row"><input id="ob-who" placeholder="Tên người mua (bắt buộc)"><input id="ob-ph" placeholder="Số điện thoại"><input id="ob-ad" placeholder="Địa chỉ giao hàng" style="flex:1;min-width:200px"></div>
+<div id="l-ord"></div><div class="row"><button class="b alt" id="add-ord">+ Thêm mặt hàng</button><button class="b alt" id="ok-ord">Lưu đơn nháp</button><button class="b" id="ok-ord2">Lưu và duyệt luôn</button></div></div><div class="card tw"><table id="ot"></table></div><p class="mute" id="om"></p></section>
+<section id="p-in"><h1>Nhập kho</h1>
+  <div class="card"><p class="mute">Một phiếu nhập có thể gồm nhiều mặt hàng. Mỗi dòng tạo một lô mới theo ngày nhập. Gõ mã hoặc tên sản phẩm, nhấn Enter ở ô số lượng để thêm dòng.</p>
+  <div class="row"><input id="sup" placeholder="Nhà cung cấp (không bắt buộc)"><label class="mute">Ngày nhập <input id="id" type="date"></label></div>
+  <div class="row mute" style="margin-top:8px"><span>Hàng sắp hết, bấm để thêm dòng:</span><span id="lowchips" class="row"></span></div>
+  <div id="l-in"></div>
+  <div class="row"><button class="b alt" id="add-in">+ Thêm mặt hàng</button><button class="b" id="ib">Xác nhận phiếu nhập</button></div></div>
+  <div class="card" id="fm-in">Chưa có phiếu nhập.</div><div class="card tw" id="ph-in"></div></section>
+<section id="p-out"><h1>Xuất kho (FIFO)</h1>
+  <div class="card" id="qx"></div>
+  <div class="card"><p class="mute">Phiếu xuất lẻ (không theo đơn): mỗi mặt hàng tự lấy từ lô nhập sớm nhất trước. Nếu một dòng thiếu hàng thì cả phiếu không xuất.</p>
+  <div id="l-out"></div><div class="row"><button class="b alt" id="add-out">+ Thêm mặt hàng</button><button class="b alt" id="rt-out">Lộ trình lấy hàng</button><button class="b" id="ob">Xác nhận phiếu xuất</button></div></div>
+  <div class="card" id="fm-out">Chưa có phiếu xuất.</div><div class="card tw" id="ph-out"></div></section>
+<section id="p-stock"><h1>Tồn kho và lô (FIFO)</h1>
+  <div class="card"><div class="row"><input id="sq" placeholder="Tìm mã hoặc tên sản phẩm" style="flex:1;min-width:180px"><select id="sg"></select>
+  <span class="seg"><button class="on" data-v="sp">Theo sản phẩm</button><button data-v="lo">Tất cả lô</button></span>
+  <label class="mute"><input type="checkbox" id="sz"> Hiện cả lô đã hết</label></div>
+  <p class="mute" style="margin-bottom:0"><b>Lô</b> là mỗi đợt nhập hàng. FIFO: lô nhập sớm nhất được lấy trước, nên dòng có nhãn xanh <span class="badge first">Xuất trước</span> là lô sẽ bị trừ đầu tiên. Số liệu: HK001 và HK016 chia 2 lô để thử FIFO; 18 mã đầu lấy từ file CSV của bạn; các mã còn lại (đến 100 SKU) là dữ liệu mô phỏng.</p></div>
+  <div class="card tw"><table id="st"></table></div></section>
+<section id="p-inbox">
+  <h1>Hộp thư Zalo</h1>
+  <div class="card"><div class="row"><b>KPI Zalo theo ngày</b><input type="date" id="zd" aria-label="Chọn ngày"><span class="mute">Chỉ tính tin nhắn và đơn của Zalo, không lẫn AppSheet.</span></div><div id="zk"></div></div>
+  <p class="mute">Mô phỏng quy trình: khách nhắn, hệ thống đọc tin và tạo <b>đơn nháp</b>, bot hỏi lại, khách nhắn “ok” (hoặc nhân viên bấm Duyệt ở mục Đơn hàng) thì đơn sang mục Lộ trình để lấy hàng. Bản thật chỉ báo “đã gửi” khi Zalo API xác nhận và cần máy chủ nhận webhook.</p>
+  <div class="chat">
+    <div class="card"><h3>Trên web (admin)</h3><div class="box" id="wm"></div><div class="row"><input id="ar" placeholder="Admin trả lời..." style="flex:1"><button class="b" id="as">Gửi</button></div><div class="row" id="qr" style="margin-top:8px"></div></div>
+    <div><label class="mute">Tên khách Zalo (người mua)</label><input id="cn" value="Lan" style="width:100%"><div class="phone" style="margin-top:8px"><b>Zalo của khách</b><div class="box" id="pm" style="height:240px"></div></div>
+    <div class="row" style="margin-top:8px"><input id="cr" placeholder="Khách nhắn thử..." style="flex:1;min-width:0"><button class="b alt" id="cs">Gửi</button></div></div>
+  </div>
+</section>
+<section id="p-kpi" class="on"><h1>KPI</h1><div id="kp"></div></section>
+<section id="p-hub">
+  <h1>Tích hợp Zalo và AppSheet</h1>
+  <div class="grid">
+    <div class="card"><h3>Zalo Bot</h3><p class="mute">Webhook URL (dán vào Zalo Bot Creator)</p><input readonly value="https://ten-mien-cua-ban/webhook/zalo" style="width:100%">
+      <label class="mute">Token của Bot</label><input id="zt" type="password" autocomplete="off" style="width:100%"><p><button class="b" data-t="Zalo">Kiểm tra kết nối</button></p><p class="mute" id="r-Zalo">Chưa cấu hình.</p></div>
+    <div class="card"><h3>AppSheet</h3><label class="mute">App ID</label><input id="aid" autocomplete="off" style="width:100%">
+      <label class="mute">API Key</label><input id="ak" type="password" autocomplete="off" style="width:100%"><p><button class="b" data-t="AppSheet">Kiểm tra kết nối</button></p><p class="mute" id="r-AppSheet">Chưa cấu hình.</p></div>
+  </div>
+  <div class="card mute">Bản demo chạy trong trình duyệt nên <b>không lưu và không gửi</b> khóa đi đâu cả, nút kiểm tra chỉ kiểm tra định dạng. Khi chạy bản thật, khóa nhập ở đây sẽ gửi lên máy chủ Flask, cất phía máy chủ và không hiện lại trên trình duyệt.</div>
+</section>
+</main>
+<div id="pa"></div><datalist id="dl"></datalist>
+<!--SW_BOOT-->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/00-core.js"></script>
+<script src="js/01-catalog.js"></script>
+<script src="js/10-fifo.js"></script>
+<script src="js/20-phieu.js"></script>
+<script src="js/30-orders.js"></script>
+<script src="js/40-inbox.js"></script>
+<script src="js/50-kpi.js"></script>
+<script src="js/60-demo-tich-hop.js"></script>
+<script src="js/70-route3d.js"></script>
+<script src="js/99-nav.js"></script>
+<script src="js/80-may-chu.js"></script>
+</body>
+</html>
