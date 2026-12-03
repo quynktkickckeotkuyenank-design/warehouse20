@@ -4,4 +4,4 @@ $("#zd").value=today();$("#zd").onchange=rZk;
 $("#sg").innerHTML='<option value="">Tất cả nhóm hàng</option>'+GR.map((g,i)=>'<option value="'+i+'">'+g+"</option>").join("");
 $("#sq").oninput=rStock;$("#sg").onchange=rStock;$("#sz").onchange=rStock;
 $$(".seg button").forEach(b=>b.onclick=()=>{SV=b.dataset.v;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));rStock()});
-rStock();rPh();autoOrder(MSG[0].t);rPkT();if(PKD||PKBAD)startPicker();
+(async()=>{const fresh=await bootState();rStock();rPh();if(fresh)autoOrder(MSG[0].t);else{rOrd();rOl();rMsg();rKpi();rZk()}rPkT();if(PKD||PKBAD)startPicker()})();

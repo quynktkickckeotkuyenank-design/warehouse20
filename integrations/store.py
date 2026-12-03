@@ -14,6 +14,9 @@ def conn():
     c = sqlite3.connect(DB)
     c.row_factory = sqlite3.Row
     c.executescript(SCHEMA)
+    have = {r[1] for r in c.execute("PRAGMA table_info(msgs)")}
+    for col in ("reply TEXT", "reply_ok INTEGER"):
+        if col.split()[0] not in have: c.execute("ALTER TABLE msgs ADD COLUMN " + col)
     try: os.chmod(DB, 0o600)
     except OSError: pass
     return c
@@ -39,14 +42,20 @@ def appsheet():
     return {"app_id": os.environ.get("APPSHEET_APP_ID") or d.get("app_id", ""), "key": os.environ.get("APPSHEET_API_KEY") or d.get("key", ""),
             "table": d.get("table", "Orders"), "region": d.get("region", "global"), "cols": d.get("cols") or {}}
 
-def add_msg(mid, chat_id, name, text):
+def add_msg(mid, chat_id, name, text, reply=""):
+    """Trả True nếu là tin mới (webhook gửi trùng thì trả False)."""
     with conn() as c:
-        c.execute("INSERT OR IGNORE INTO msgs(mid,chat_id,name,text,ts) VALUES(?,?,?,?,?)", (mid, chat_id, name, text, time.time()))
+        n = c.execute("INSERT OR IGNORE INTO msgs(mid,chat_id,name,text,ts,reply) VALUES(?,?,?,?,?,?)", (mid, chat_id, name, text, time.time(), reply)).rowcount
         c.execute("DELETE FROM msgs WHERE id < (SELECT MAX(id) FROM msgs) - 500")
+    return n > 0
+
+def mark_reply(mid, ok):
+    with conn() as c:
+        c.execute("UPDATE msgs SET reply_ok=? WHERE mid=?", (1 if ok else 0, mid))
 
 def msgs_after(i):
     with conn() as c:
-        return [dict(r) for r in c.execute("SELECT id,chat_id,name,text FROM msgs WHERE id>? ORDER BY id LIMIT 50", (i,))]
+        return [dict(r) for r in c.execute("SELECT id,chat_id,name,text,reply,reply_ok FROM msgs WHERE id>? ORDER BY id LIMIT 50", (i,))]
 
 def synced_codes(codes):
     with conn() as c:

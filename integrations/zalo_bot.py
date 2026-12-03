@@ -1,6 +1,7 @@
 """Zalo Bot Platform (API chính thức): https://bot-api.zaloplatforms.com/bot<TOKEN>/<method>
 Chỉ gọi tới đúng host này và các method trong danh sách cho phép (chống SSRF)."""
 import re, requests
+from . import net
 
 HOST = "https://bot-api.zaloplatforms.com"
 METHODS = {"getMe", "sendMessage", "setWebhook", "deleteWebhook", "getWebhookInfo", "testWebhook"}
@@ -14,7 +15,7 @@ def call(token, method, payload=None):
     try:
         d = requests.post(f"{HOST}/bot{token}/{method}", json=payload or {}, timeout=10).json()
     except Exception as e:
-        raise ZaloError(str(e).replace(token, "***")[:200])
+        raise ZaloError(net.explain(e, token))
     if not d.get("ok"):
         raise ZaloError(str(d.get("description") or d).replace(token, "***")[:200])
     return d.get("result")

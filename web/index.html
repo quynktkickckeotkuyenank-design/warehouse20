@@ -68,12 +68,15 @@
     <div class="row" style="margin-top:8px"><input id="cr" placeholder="Khách nhắn thử..." style="flex:1;min-width:0"><button class="b alt" id="cs">Gửi</button></div></div>
   </div>
 </section>
-<section id="p-kpi" class="on"><h1>KPI</h1><div id="kp"></div></section>
+<section id="p-kpi" class="on"><h1>KPI</h1><div id="kp"></div><div class="card"><h3>Dữ liệu</h3><p class="mute" id="st-info">Dữ liệu tự động lưu, tải lại trang không bị mất.</p><button class="b alt" id="st-reset" type="button">Xóa đơn, phiếu, tin nhắn và đặt kho về ban đầu</button></div></section>
 <section id="p-hub"><h1>Tích hợp Zalo và AppSheet</h1><div id="hub"></div></section>
 </main>
 <div id="pa"></div><datalist id="dl"></datalist>
+<button id="theme" class="b alt" type="button" aria-label="Đổi chế độ sáng tối">Chế độ tối</button>
+<div id="lock"><div class="card"><h3>Đăng nhập quản trị</h3><p class="mute">Nhập tên đăng nhập và mật khẩu để mở dữ liệu kho và đơn hàng.</p><div class="row"><input id="lk-us" autocomplete="username" placeholder="Tên đăng nhập"><input id="lk-pw" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="b" id="lk-go" type="button">Đăng nhập</button></div><p class="mute" id="lk-m"></p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/00-core.js"></script>
+<script src="js/05-theme.js"></script>
 <script src="js/10-fifo.js"></script>
 <script src="js/20-phieu.js"></script>
 <script src="js/30-orders.js"></script>
@@ -81,6 +84,7 @@
 <script src="js/50-kpi.js"></script>
 <script src="js/60-integrations.js"></script>
 <script src="js/70-route3d.js"></script>
+<script src="js/80-state.js"></script>
 <script src="js/99-nav.js"></script>
 </body>
 </html>

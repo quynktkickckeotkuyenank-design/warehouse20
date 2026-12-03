@@ -3,7 +3,7 @@
 const LOT={};P.forEach(p=>LOT[p[0]]=[{id:"TON-"+p[0],d:"2026-11-01",q:p[6],q0:p[6],src:"Tồn đầu kỳ (file CSV)"}]);
 LOT.HK001=[{id:"TON-HK001A",d:"2026-10-20",q:4,q0:4,src:"Lô mẫu thử FIFO"},{id:"TON-HK001B",d:"2026-11-10",q:8,q0:8,src:"Lô mẫu thử FIFO"}];
 LOT.HK016=[{id:"TON-HK016A",d:"2026-10-25",q:10,q0:10,src:"Lô mẫu thử FIFO"},{id:"TON-HK016B",d:"2026-11-15",q:14,q0:14,src:"Lô mẫu thử FIFO"}];
-const tot=s=>LOT[s].reduce((a,l)=>a+l.q,0),loc=s=>{const p=P.find(x=>x[0]===s);return"Hàng "+p[3]+", tầng "+p[4]+", vị trí "+p[5]},unit=s=>P.find(x=>x[0]===s)[7],byD=(a,b)=>a.d<b.d?-1:a.d>b.d?1:0;
+const tot=s=>LOT[s].reduce((a,l)=>a+l.q,0),loc=s=>{const p=P.find(x=>x[0]===s);return"Khu "+"ABCDE"[p[3]-1]+", tầng "+p[4]+", vị trí "+p[5]},unit=s=>P.find(x=>x[0]===s)[7],byD=(a,b)=>a.d<b.d?-1:a.d>b.d?1:0;
 function fifoOut(s,q){
   if(!(q>0)||q>tot(s))return{err:"Không đủ tồn "+s+": cần "+q+", còn "+tot(s)+"."};
   let n=q;const al=[];LOT[s].sort(byD);

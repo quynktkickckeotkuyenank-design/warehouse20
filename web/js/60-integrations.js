@@ -11,7 +11,7 @@ async function refreshStatus(){
 function rHub(){
   const h=$("#hub");if(!h)return;
   if(!API.on){h.innerHTML='<div class="card"><h3>Chưa có máy chủ</h3><p class="mute">Trang đang mở trực tiếp từ file nên chỉ chạy được phần mô phỏng. Để nhập token Zalo, key AppSheet và nhận tin thật, hãy chạy <b>app.py</b> (xem README) rồi mở web qua địa chỉ của máy chủ.</p></div>';return}
-  if(!API.authed){h.innerHTML='<div class="card"><h3>Đăng nhập quản trị</h3><p class="mute">Nhập mật khẩu quản trị (biến môi trường ADMIN_PASSWORD trên máy chủ).</p><div class="row"><input id="lp" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="b" data-act="login">Đăng nhập</button></div><p class="mute" id="lm"></p></div>';return}
+  if(!API.authed){h.innerHTML='<div class="card"><h3>Đăng nhập quản trị</h3><p class="mute">Nhập tên đăng nhập (ADMIN_USER) và mật khẩu (ADMIN_PASSWORD) đã đặt trên máy chủ.</p><div class="row"><input id="lu" autocomplete="username" placeholder="Tên đăng nhập"><input id="lp" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="b" data-act="login">Đăng nhập</button></div><p class="mute" id="lm"></p></div>';return}
   const z=API.s.zalo,a=API.s.appsheet,sel=r=>' value="'+r+'"'+(a.region===r?" selected":"");
   h.innerHTML='<div class="grid"><div class="card"><h3>Zalo Bot</h3><p class="mute">Trạng thái: '+(z.configured?"đã lưu token "+esc(z.token)+(z.hook?", webhook đã đặt":", chưa đặt webhook"):"chưa có token")+'</p>'
   +'<label class="mute">Bot Token (lấy ở bot.zaloplatforms.com)</label><input id="zt" type="password" autocomplete="off" style="width:100%" placeholder="'+(z.configured?"Để trống nếu giữ token cũ":"Dán token")+'">'
@@ -25,7 +25,7 @@ function rHub(){
 document.addEventListener("click",async e=>{
   const act=e.target.dataset&&e.target.dataset.act;if(!act)return;e.target.disabled=true;
   try{
-    if(act==="login"){const r=await api("/api/login",{password:$("#lp").value});if(r.ok)await refreshStatus();else say("lm",r.error||"Lỗi")}
+    if(act==="login"){const r=await api("/api/login",{username:$("#lu").value,password:$("#lp").value});if(r.ok)await refreshStatus();else say("lm",r.error||"Lỗi")}
     else if(act==="logout"){await api("/api/logout",{});await refreshStatus()}
     else if(act==="zsave"){const t=$("#zt").value.trim();if(!t){say("zm","Dán token trước khi lưu.")}else{const r=await api("/api/zalo/config",{token:t});if(r.ok){await refreshStatus();say("zm","Đã lưu. Bot: "+r.bot)}else say("zm",r.error||"Lỗi")}}
     else if(act==="ztest"){const r=await api("/api/zalo/test",{});say("zm",r.ok?"Kết nối tốt. Bot: "+r.bot+". Webhook: "+r.webhook:r.error)}
@@ -34,7 +34,7 @@ document.addEventListener("click",async e=>{
     else if(act==="asave"){let cols={};try{cols=$("#acl").value.trim()?JSON.parse($("#acl").value):{}}catch(x){say("am","Ô tên cột không phải JSON hợp lệ.");return}
       const r=await api("/api/appsheet/config",{app_id:$("#aid").value.trim(),key:$("#ak").value.trim(),table:$("#atb").value.trim(),region:$("#arg").value,cols});
       if(r.ok){await refreshStatus();say("am","Kết nối được, bảng có "+r.rows+" dòng (đã thử đọc tối đa 1 dòng).")}else say("am",r.error||"Lỗi")}
-    else if(act==="apush"){const os=ORD.filter(o=>o.st==="Đã xác nhận"||o.st==="Chờ đóng gói").map(o=>({code:o.c,customer:o.who,phone:o.ph||"",address:o.ad||"",items:Object.entries(o.it).map(([k,v])=>k+" x"+v).join("; "),status:o.st,source:o.src||"Website",date:o.d||""}));
+    else if(act==="apush"){const os=ORD.filter(o=>o.st==="Đã xác nhận"||o.st==="Đã hoàn thành").map(o=>({code:o.c,customer:o.who,phone:o.ph||"",address:o.ad||"",items:Object.entries(o.it).map(([k,v])=>k+" x"+v).join("; "),status:o.st,source:o.src||"Website",date:o.d||""}));
       const r=await api("/api/appsheet/push",{orders:os});say("am",r.ok?"Đã thêm "+r.added+" đơn, bỏ qua "+r.skipped+" đơn đã đồng bộ.":r.error)}
   }catch(x){say(act[0]==="a"?"am":act[0]==="z"?"zm":"lm","Không gọi được máy chủ.")}
   e.target.disabled=false});
@@ -42,12 +42,14 @@ document.addEventListener("click",async e=>{
 /* Nhận tin Zalo thật -> hiện song song trên web -> tạo đơn; admin/bot trả lời -> gửi lại Zalo */
 const LIVE={after:0,chat:"",sent:MSG.length,busy:false};
 async function liveTick(){
-  if(!API.authed||!API.s.zalo.configured)return;
+  if(!BOOTED||!API.authed||!API.s||!API.s.zalo.configured)return;
   try{const r=await api("/api/zalo/messages?after="+LIVE.after);if(!r.ok)return;
     for(const m of r.msgs){LIVE.after=m.id;LIVE.chat=m.chat_id;LIVE.sent=Math.max(LIVE.sent,MSG.length);if(m.name)$("#cn").value=m.name;
-      MSG.push({w:"c",t:m.text,d:today(),h:hhmm()+" · Zalo thật"});autoOrder(m.text)}}catch(e){}}
+      MSG.push({w:"c",t:m.text,d:today(),h:hhmm()+" · Zalo thật"});
+      if(m.reply){MSG.push({w:"b",t:m.reply,d:today(),h:hhmm()+(m.reply_ok?" · máy chủ đã gửi Zalo":" · gửi Zalo thất bại")});LIVE.sent=MSG.length;rMsg();rKpi()}
+      else autoOrder(m.text)}}catch(e){}}
 async function liveFlush(){
-  if(LIVE.busy)return;LIVE.busy=true;
+  if(LIVE.busy||!BOOTED)return;LIVE.busy=true;
   try{while(LIVE.sent<MSG.length){const m=MSG[LIVE.sent++];if(!LIVE.chat||m.w==="c")continue;
     const r=await api("/api/zalo/send",{chat_id:LIVE.chat,text:m.t});m.h=(m.h||"")+(r.ok?" · đã gửi Zalo":" · gửi Zalo thất bại: "+(r.error||r.status));rMsg()}}
   catch(e){}finally{LIVE.busy=false}}

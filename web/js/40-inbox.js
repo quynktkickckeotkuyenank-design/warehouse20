@@ -9,7 +9,7 @@ function rMsg(){
 /* KPI Zalo theo ngày: chỉ tính tin nhắn và đơn từ Zalo */
 function dayStats(d){const ms=MSG.filter(m=>m.d===d),os=ORD.filter(o=>o.src==="Zalo"&&o.d===d),kinds=new Set();let sl=0;
   os.forEach(o=>Object.entries(o.it).forEach(([k,v])=>{kinds.add(k);sl+=v}));
-  const xn=os.filter(o=>o.st==="Đã xác nhận"||o.st==="Chờ đóng gói").length,a=ms.filter(m=>m.w==="a").length,b=ms.filter(m=>m.w==="b").length;
+  const xn=os.filter(o=>o.st==="Đã xác nhận"||o.st==="Đã hoàn thành").length,a=ms.filter(m=>m.w==="a").length,b=ms.filter(m=>m.w==="b").length;
   return{nhan:ms.filter(m=>m.w==="c").length,gui:a+b,a,b,don:os.length,loai:kinds.size,sl,xn,cho:os.length-xn}}
 function rZk(){const d=$("#zd").value||today(),s=dayStats(d),
   ds=[...new Set(MSG.map(m=>m.d).concat(ORD.filter(o=>o.src==="Zalo").map(o=>o.d)).concat([today()]))].filter(Boolean).sort().reverse().slice(0,14);
@@ -32,6 +32,13 @@ function parseMsg(text){
     else sku=tops[0];
     if(sku&&!qty)note="Bạn muốn lấy bao nhiêu "+name(sku)+"?";
     return{sku,qty,note,amb}})}
+const GREET_MSG="Chào bạn! Shop có thể giúp gì ạ? Bạn nhắn tên sản phẩm và số lượng để đặt hàng, ví dụ: “2 gói mì gà, 3 lon sữa đặc”. Nhắn “menu” để xem sản phẩm đang có.";
+const nz=t=>norm(t).replace(/\s+/g," ").trim();
+const isGreet=t=>{const g=nz(t);return!/\d/.test(g)&&/^(hi|hello|helo|hey|alo|chao|xin chao|chao shop|shop oi|ad oi|alo shop|chao ban|chao ad)( [a-z ]{0,12})?$/.test(g)};
+const isBuyAsk=t=>{const g=nz(t);return!/\d/.test(g)&&/(^| )(mua|dat) (hang|do|gi|san pham)|mua gi|ban gi|co gi|menu|danh sach|bang gia/.test(g)};
+const buyMsg=t=>{const g=nz(t||""),kw=/^(menu|danh sach|bang gia) \S/.test(g)?g.replace(/^(menu|danh sach|bang gia) /,""):"";
+  if(kw){const h=P.filter(p=>nz(p[9]).includes(kw)||nz(p[1]).includes(kw));if(h.length)return"Sản phẩm khớp từ khóa bạn gửi:\n"+h.slice(0,30).map(p=>"- "+p[1]+(tot(p[0])>0?"":" (hết hàng)")).join("\n")+"\nBạn nhắn tên món và số lượng để đặt nhé."}
+  return"Shop có các nhóm hàng sau:\n"+GR.map((z,j)=>"- "+z+": "+[...new Set(P.filter(p=>p[2]===j).map(p=>p[9]))].join(", ")).join("\n")+"\nNhắn “menu gạo” để xem chi tiết một nhóm, hoặc nhắn thẳng tên món và số lượng (ví dụ: “2 gói mì gà, 3 lon sữa đặc”)."};
 let CONF=false;const bot=t=>MSG.push({w:"b",t,d:today(),h:hhmm()});
 function shipInfo(o,text){
   const ph=(text.replace(/[\s.\-]/g,"").match(/(?:\+?84|0)\d{9}/)||[])[0];if(ph)o.ph=ph;
@@ -48,7 +55,9 @@ function autoOrder(text){
   if(wait)shipInfo(wait,text);
   else if(pend&&/^\s*(ok|oke|okie|xac nhan|dung|dong y|chot|da)\b/.test(norm(text))){
     pend.st="Đã xác nhận";CONF=true;bot("Shop đã xác nhận đơn "+pend.c+" và chuyển sang bộ phận lấy hàng. Cảm ơn bạn!");
-  }else{
+  }else if(isGreet(text))bot(GREET_MSG);
+  else if(isBuyAsk(text))bot(buyMsg(text));
+  else{
     const r=parseMsg(text),ok=r.filter(x=>x.sku&&x.qty),bad=r.filter(x=>x.note),it={};
     if(!r.some(x=>x.sku||x.amb))bot("Mình chưa hiểu rõ yêu cầu, mình chuyển cho nhân viên hỗ trợ bạn nhé.");
     else if(bad.length)bot(bad.map(x=>x.note).join(" ")+" Đơn chưa được ghi nhận.");

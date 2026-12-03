@@ -1,5 +1,6 @@
 """AppSheet API v2: POST https://<vùng>/api/v2/apps/<AppId>/tables/<Bảng>/Action, khóa nằm ở header ApplicationAccessKey."""
 import re, urllib.parse, requests
+from . import net
 
 REGIONS = {"global": "www.appsheet.com", "eu": "eu.appsheet.com", "asia": "asia-southeast.appsheet.com"}
 DEFAULT_COLS = {"code": "OrderCode", "customer": "Customer", "phone": "Phone", "address": "Address", "items": "Items", "status": "Status", "source": "Source", "date": "Date"}
@@ -14,9 +15,9 @@ def _call(cfg, body):
     try:
         r = requests.post(url, json=body, headers={"ApplicationAccessKey": cfg["key"]}, timeout=20)
     except Exception as e:
-        raise AppSheetError(str(e).replace(cfg["key"], "***")[:200])
+        raise AppSheetError(net.explain(e, cfg["key"]))
     if r.status_code >= 400:
-        raise AppSheetError(f"AppSheet trả lỗi {r.status_code}: {r.text[:160]}".replace(cfg["key"], "***"))
+        raise AppSheetError(f"AppSheet trả lỗi {r.status_code}. {net.http_hint(r.status_code)} Chi tiết: {r.text[:120]}".replace(cfg["key"], "***"))
     try: return r.json()
     except ValueError: return {}
 

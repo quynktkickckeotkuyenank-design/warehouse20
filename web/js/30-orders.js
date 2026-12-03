@@ -1,7 +1,7 @@
 /* ---------- Đơn hàng ---------- */
 function xuatDon(i){const o=ORD[i];if(!o||o.st!=="Đã xác nhận")return;
   for(const[k,v]of Object.entries(o.it))if(v>tot(k)){$("#om").textContent="Không xuất được "+o.c+": "+k+" chỉ còn "+tot(k)+".";return}
-  const p=xuatPhieu(o.it,o);o.st="Chờ đóng gói";o.px=p.code;
+  const p=xuatPhieu(o.it,o);o.st="Đã hoàn thành";o.dn=today()+" "+hhmm();o.px=p.code;
   $("#om").innerHTML=`Đã xuất kho ${esc(o.c)} theo FIFO, phiếu <b>${p.code}</b>. <button class="b alt" onclick="inPhieu('X','${p.code}')">In phiếu xuất</button>`;
   $("#fm-out").innerHTML=xuatKq(p);rOrd();rStock();rKpi();rOl();rPh()}
 function rQx(){const c=ORD.map((o,i)=>[o,i]).filter(x=>x[0].st==="Đã xác nhận");

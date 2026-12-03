@@ -1,5 +1,6 @@
 /* ---------- 3D ---------- */
-const SX=[-5,0,5],ZS=[4,1,-2],ZF=6.4,ZB=-5.6,DEP={x:SX[0]+1.5,z:ZF,a:0},OUT={x:SX[2]+1.5,z:ZB,a:-1};
+const SX=[-10,-5,0,5,10],ZS=[7,4,1,-2,-5],ZF=10.2,ZB=-8.4,DEP={x:SX[0]+1.5,z:ZF,a:0},OUT={x:SX[4]+1.5,z:ZB,a:-1};
+const wt=k=>(P.find(p=>p[0]===k)||[])[8]||0,CAP=30;  /* khối lượng mỗi đơn vị (kg, giả lập) và sức chứa xe đẩy */
 /* ---------- Picker theo tên + link riêng cho từng picker ---------- */
 const PAL=[[0xff7aa8,"#ff9fc0"],[0x5fd3a0,"#9be8c6"],[0xa78bff,"#c9b9ff"],[0xffb35c,"#ffd09a"],[0x7fd1e8,"#b5e6f3"],[0xe8c547,"#f3de8a"]];
 const cleanName=s=>String(s==null?"":s).replace(/[<>&"'`\\]/g,"").trim().slice(0,20);
@@ -12,7 +13,7 @@ if(location.hash.startsWith("#p=")){try{const d=dec(location.hash.slice(3)),s={}
 let SAVED=null;try{SAVED=JSON.parse(localStorage.getItem("sw_pickers")||"null")}catch(e){}
 const nm0=PKD?[PKD.n]:(Array.isArray(SAVED)&&SAVED.length?SAVED.map(cleanName).filter(Boolean):["An","Bình","Chi"]);
 const PKN=(nm0.length?nm0:["An"]).slice(0,12).map((n,i)=>{const ci=PKD?PKD.i:i%6;return{n,ci,c:PAL[ci][0],h:PAL[ci][1]}});
-const PS={},psInit=n=>PS[n]={runs:0,stops:0,qty:0,dist:0,time:0};PKN.forEach(p=>psInit(p.n));
+const PS={},psInit=n=>PS[n]={runs:0,stops:0,qty:0,kg:0,dist:0,time:0};PKN.forEach(p=>psInit(p.n));
 const saveP=()=>{if(PKD)return;try{localStorage.setItem("sw_pickers",JSON.stringify(PKN.map(p=>p.n)))}catch(e){}};
 const lk=(p,g)=>{const o={v:1,n:p.n,i:p.ci,s:{},o:lastCodes};g.forEach(x=>o.s[x.k]=x.q);const u=location.href.split("#")[0]+"#p="+enc(o);
   return'<div class="row" style="margin:6px 0"><input readonly value="'+u+'" style="flex:1;min-width:140px;font-size:12px" onclick="this.select()"><button class="b alt" data-lk="'+u+'">Sao chép link cho '+p.n+"</button></div>"+(location.protocol==="file:"?'<p class="mute">Bạn đang mở file trên máy nên link này chỉ chạy trên máy bạn. Hãy đưa web lên mạng rồi tính lại để lấy link dùng được.</p>':"")};
@@ -45,38 +46,38 @@ function plan(g){let left=g.slice(),cur=DEP,wp=[{x:DEP.x,z:DEP.z}],mark={},order
     seg(cur,b).forEach(w=>wp.push({x:w.x,z:w.z}));mark[wp.length-1]=b.k;order.push(b);cur=b;left=left.filter(q=>q!==b)}
   seg(cur,OUT).forEach(w=>wp.push({x:w.x,z:w.z}));return{wp,mark,order,dist:plen(wp[0],wp.slice(1))}}
 function split(stops,n){const s=stops.slice().sort((u,v)=>u.a-v.a||ZS.indexOf(v.z)-ZS.indexOf(u.z));if(n===1)return[s];
-  const cost=g=>g.length?plan(g).dist/1.2+g.length*20:0;let best=null,bc=1e9;
+  const cost=g=>g.length?plan(g).dist/1.2+g.length*20+g.reduce((a,x)=>a+x.q*wt(x.k),0)*3:0;let best=null,bc=1e9;
   const tryc=cuts=>{const g=[];let a=0;cuts.concat([s.length]).forEach(c=>{g.push(s.slice(a,c));a=c});const m=Math.max(...g.map(cost));if(m<bc){bc=m;best=g}};
   if(n===2)for(let i=1;i<s.length;i++)tryc([i]);else for(let i=1;i<s.length;i++)for(let j=i+1;j<=s.length;j++)tryc([i,j]);
   return best||[s].concat(PKN.slice(1,n).map(()=>[]))}
 
-const T=THREE,holder=$("#cv"),R=new T.WebGLRenderer({antialias:true,alpha:true}),sc=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,100);
+const T=THREE,holder=$("#cv"),R=new T.WebGLRenderer({antialias:true,alpha:true}),sc=new T.Scene(),cam=new T.PerspectiveCamera(40,1,.1,200);
 holder.appendChild(R.domElement);R.setPixelRatio(Math.min(devicePixelRatio,2));
-let ang=.55,rad=21,elev=13,drag=null;
-const camSet=()=>{cam.position.set(Math.sin(ang)*rad,elev,Math.cos(ang)*rad+1);cam.lookAt(0,0,1.5)};
+let ang=.55,rad=40,elev=24,drag=null;
+const camSet=()=>{cam.position.set(Math.sin(ang)*rad,elev,Math.cos(ang)*rad+1);cam.lookAt(0,1,1.5)};
 const fit=()=>{const w=holder.clientWidth||600,h=holder.clientHeight||400;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
 new ResizeObserver(fit).observe(holder);
 holder.onpointerdown=e=>drag=[e.clientX,e.clientY];window.onpointerup=()=>drag=null;
-window.onpointermove=e=>{if(drag){ang-=(e.clientX-drag[0])*.008;elev=Math.max(4,Math.min(24,elev+(e.clientY-drag[1])*.05));drag=[e.clientX,e.clientY];camSet()}};
-holder.addEventListener("wheel",e=>{e.preventDefault();rad=Math.max(10,Math.min(40,rad+e.deltaY*.02));camSet()},{passive:false});
+window.onpointermove=e=>{if(drag){ang-=(e.clientX-drag[0])*.008;elev=Math.max(5,Math.min(44,elev+(e.clientY-drag[1])*.05));drag=[e.clientX,e.clientY];camSet()}};
+holder.addEventListener("wheel",e=>{e.preventDefault();rad=Math.max(14,Math.min(75,rad+e.deltaY*.03));camSet()},{passive:false});
 sc.add(new T.HemisphereLight(0xffffff,0xffd9e8,.95));const dl=new T.DirectionalLight(0xffffff,.55);dl.position.set(6,12,8);sc.add(dl);
 const box=(w,h,d,c,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);sc.add(m);return m};
 function spr(t,bg,fg,w,h){const cv=document.createElement("canvas");cv.width=256;cv.height=96;const x=cv.getContext("2d");x.fillStyle=bg;x.beginPath();if(x.roundRect)x.roundRect(4,4,248,88,40);else x.rect(4,4,248,88);x.fill();
   x.fillStyle=fg;x.font="bold 54px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(t,128,50);
   const q=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(cv),transparent:true}));q.scale.set(w,h,1);return q}
 /* sàn, tường thấp, vạch lối đi, cửa kho */
-box(22,.2,18,0x35304a,0,-.1,1);box(.3,1.2,18,0x5b4f78,-11,.5,1);box(.3,1.2,18,0x5b4f78,11,.5,1);box(16.4,1.2,.3,0x5b4f78,-2.8,.5,-8);box(3.4,1.2,.3,0x5b4f78,9.3,.5,-8);
-SX.forEach(x=>box(.14,.02,11.5,0xffe08a,x+1.5,.02,.8));box(12,.02,.14,0xffe08a,0,.02,ZF);box(12,.02,.14,0xffe08a,0,.02,ZB);
+box(34,.2,26,0x35304a,0,-.1,1.5);box(.3,1.2,26,0x5b4f78,-17,.5,1.5);box(.3,1.2,26,0x5b4f78,17,.5,1.5);box(26.4,1.2,.3,0x5b4f78,-3.8,.5,-11.5);box(3.4,1.2,.3,0x5b4f78,15.3,.5,-11.5);
+SX.forEach(x=>box(.14,.02,19,0xffe08a,x+1.5,.02,.8));box(26,.02,.14,0xffe08a,0,.02,ZF);box(26,.02,.14,0xffe08a,0,.02,ZB);
 /* cửa vào (trước, bên trái) và cửa ra (sau, bên phải) */
 function door(pt,zf,pad,fr,txt,sz){box(2.2,.03,1.5,pad,pt.x,.02,pt.z);[-1.1,1.1].forEach(o=>box(.2,2.6,.2,fr,pt.x+o,1.3,zf));box(2.6,.2,.2,fr,pt.x,2.6,zf);
   const d=spr(txt,"#ffffff","#3b2a4a",1.8,.68);d.position.set(pt.x,3.2,zf);sc.add(d)}
-door(DEP,9.4,0xbff0d8,0x8fe3bf,"CỬA VÀO");door(OUT,-8,0xffd2b0,0xffb184,"CỬA RA");
+door(DEP,13.4,0xbff0d8,0x8fe3bf,"CỬA VÀO");door(OUT,-11.5,0xffd2b0,0xffb184,"CỬA RA");
 /* kệ: cột, ván, thùng hàng */
 const cell={};
 SX.forEach((x,ai)=>{
-  [5.5,2.5,-.5,-3.5].forEach(z=>[-1,1].forEach(o=>box(.12,2.9,.12,0xe8702a,x+o,1.45,z)));
-  [.1,1.3,2.5].forEach(y=>box(2.3,.1,9.2,0x8a5a3c,x,y,1));
-  const t=spr("Hàng "+(ai+1),"#ffffff","#5a4868",1.7,.64);t.position.set(x,3.45,1);sc.add(t)});
+  [8.5,5.5,2.5,-.5,-3.5,-6.5].forEach(z=>[-1,1].forEach(o=>box(.12,5.1,.12,0xe8702a,x+o,2.55,z)));
+  [.1,1.3,2.5,3.7,4.9].forEach(y=>box(2.3,.1,15.2,0x8a5a3c,x,y,1));
+  const t=spr("Khu "+"ABCDE"[ai],"#ffffff","#5a4868",2.4,.9);t.position.set(x,6,1);sc.add(t)});
 function label(t){const c=document.createElement("canvas");c.width=128;c.height=48;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,128,48);g.fillStyle="#5a4868";g.font="bold 30px sans-serif";g.textAlign="center";g.fillText(t,64,36);return new T.CanvasTexture(c)}
 P.forEach(p=>{const x=SX[p[3]-1],y=.65+(p[4]-1)*1.2,z=ZS[p[5]-1],m=box(1.7,1,2.2,COL[p[2]],x,y,z);cell[p[0]]=m;
   box(1.72,.14,2.22,0xffffff,x,y,z);
@@ -117,11 +118,11 @@ $("#go").onclick=()=>{
   let html="",td=0;
   act.forEach((pi,j)=>{const p=PKN[pi],g=grp[j];
     if(!g.length){html+='<div class="card"><h3><span class="dot" style="background:'+p.h+'"></span> '+p.n+'</h3><p class="mute">Không được giao điểm lấy nào.</p></div>';return}
-    const pl=plan(g),q=g.reduce((a,x)=>a+x.q,0),tm=pl.dist/1.2+g.length*20;td+=pl.dist;
+    const pl=plan(g),q=g.reduce((a,x)=>a+x.q,0),kg=g.reduce((a,x)=>a+x.q*wt(x.k),0),tm=pl.dist/1.2+g.length*20+kg*3;td+=pl.dist;
     if(!PV){PS[p.n].runs++;PS[p.n].dist+=pl.dist;PS[p.n].time+=tm}
     const ln=new T.Line(new T.BufferGeometry().setFromPoints(pl.wp.map(w=>new T.Vector3(w.x,.06+j*.03,w.z))),new T.LineBasicMaterial({color:p.c}));sc.add(ln);LN.push(ln);LN.push(...arrows(pl.wp,p.c,j));pl.order.forEach((o,i)=>{const q=spr(String(i+1),p.h,"#3b2a4a",.8,.3);q.position.copy(cell[o.k].position);q.position.y+=.85;sc.add(q);LN.push(q)});
     RUN.push({p,wp:pl.wp,mark:pl.mark,i:1,pause:0,count:true});
-    html+='<div class="card"><h3><span class="dot" style="background:'+p.h+'"></span> '+p.n+'</h3><p class="mute">'+g.length+" điểm, "+q+" sản phẩm, "+pl.dist.toFixed(1)+" m, dự kiến "+fmt(tm)+"</p>"+lk(p,g)+"<ol>"+pl.order.map(o=>'<li id="s-'+pi+"-"+o.k+'"><b>'+o.k+"</b> "+esc(o.p[1])+" ×"+o.q+" · hàng "+o.p[3]+", tầng "+o.p[4]+", vị trí "+o.p[5]+"</li>").join("")+"</ol></div>"});
+    html+='<div class="card"><h3><span class="dot" style="background:'+p.h+'"></span> '+p.n+'</h3><p class="mute">'+g.length+" điểm, "+q+" sản phẩm, "+kg.toFixed(1)+" kg"+(kg>CAP?" (vượt xe đẩy "+CAP+" kg, nên chọn thêm Picker)":"")+", "+pl.dist.toFixed(1)+" m, dự kiến "+fmt(tm)+"</p>"+lk(p,g)+"<ol>"+pl.order.map(o=>'<li id="s-'+pi+"-"+o.k+'"><b>'+o.k+"</b> "+esc(o.p[1])+" ×"+o.q+" · khu "+"ABCDE"[o.p[3]-1]+", "+(o.p[8]*o.q).toFixed(1)+" kg, tầng "+o.p[4]+", vị trí "+o.p[5]+"</li>").join("")+"</ol></div>"});
   $("#steps").innerHTML=html;$$("[data-lk]").forEach(b=>b.onclick=()=>cp(b.dataset.lk,b));rstDone();
   $("#rs").textContent="Đã chia "+ks.length+" điểm lấy cho "+RUN.length+" Picker, vào từ cửa vào và ra ở cửa ra. Tổng quãng đường theo mô hình: "+td.toFixed(1)+" m. Đây là lộ trình gợi ý bằng heuristic, các Picker có thể dùng chung lối đi.";
   RUN.forEach(r=>r.pi=PKN.indexOf(r.p));launch(!PV);PV=false;rKpi();
@@ -137,7 +138,7 @@ function tick(t){requestAnimationFrame(tick);const dt=Math.min((t-last)/1000,.05
     if(r.pause>0)r.pause-=dt;
     else{const w=r.wp[r.i],dx=w.x-f.position.x,dz=w.z-f.position.z,d=Math.hypot(dx,dz),s=7*dt;
       if(d<=s){f.position.set(w.x,0,w.z);const k=r.mark[r.i];
-        if(k){cell[k].material.emissive.setHex(r.p.c);const li=$("#s-"+r.pi+"-"+k);if(li&&!PKD)li.className="done";if(r.count){PS[r.p.n].stops++;PS[r.p.n].qty+=ND[k];rKpi()}r.pause=.9}r.i++}
+        if(k){cell[k].material.emissive.setHex(r.p.c);const li=$("#s-"+r.pi+"-"+k);if(li&&!PKD)li.className="done";if(r.count){PS[r.p.n].stops++;PS[r.p.n].qty+=ND[k];PS[r.p.n].kg=(PS[r.p.n].kg||0)+ND[k]*wt(k);rKpi()}r.pause=.9}r.i++}
       else{f.position.x+=dx/d*s;f.position.z+=dz/d*s;f.rotation.y=Math.atan2(dx,dz);mv=true}}
     f.position.y=mv?Math.abs(Math.sin(t/110))*.15:0;f.scale.y=mv?1+Math.sin(t/55)*.04:1});
   if(RUN.length&&fin&&!fined){fined=true;$("#rs").textContent="Tất cả Picker đã hoàn thành. Lộ trình là gợi ý bằng heuristic, chưa chắc tối ưu tuyệt đối."}
