@@ -1,9 +1,10 @@
 /* ---------- Lưu dữ liệu: máy chủ (nếu có) hoặc trình duyệt. Tải lại trang không mất đơn, kho, phiếu ---------- */
-let BOOTED=false,ST_MODE="local",ST_LAST="";
+let BOOTED=false,ST_MODE="local",ST_LAST="",ST_PK=null;   /* ST_PK: danh sách picker đã lưu trên máy chủ (giữ nguyên khi mở bằng link picker) */
 const ST_KEY="sw-state-v2";
-const stSnap=()=>({v:2,ORD,LOT,PNS,PXS,MSG:MSG.slice(-300),pc,xc,PS,after:LIVE.after,chat:LIVE.chat});
+const stSnap=()=>({v:2,PK:PKD?ST_PK:PKN.map(p=>({n:p.n,ci:p.ci})),ORD,LOT,PNS,PXS,MSG:MSG.slice(-300),pc,xc,PS,after:LIVE.after,chat:LIVE.chat});
 const seedLot=p=>[{id:"TON-"+p[0],d:"2026-11-01",q:p[6],q0:p[6],src:"Tồn đầu kỳ (file CSV)"}];
 function stApply(s){
+  if(Array.isArray(s.PK)&&s.PK.length){ST_PK=s.PK;if(!PKD)setPickers(s.PK)}
   ORD.splice(0,ORD.length,...(s.ORD||[]));ORD.forEach(o=>{if(o.st==="Chờ đóng gói")o.st="Đã hoàn thành"});
   Object.keys(LOT).forEach(k=>delete LOT[k]);Object.assign(LOT,s.LOT||{});P.forEach(p=>{if(!LOT[p[0]])LOT[p[0]]=seedLot(p)});
   PNS.splice(0,PNS.length,...(s.PNS||[]));PXS.splice(0,PXS.length,...(s.PXS||[]));

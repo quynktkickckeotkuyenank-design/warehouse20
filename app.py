@@ -268,6 +268,23 @@ def state_put():
     store.put("app_state", s or {})
     return jsonify(ok=True)
 
+# ---------- Sao lưu / khôi phục dữ liệu kho (quản lý) ----------
+@app.get("/api/backup")
+@auth("manager")
+def backup_get():
+    store.audit(session["user"], "tải bản sao lưu")
+    return jsonify(app="warehouse20", version=1, ts=time.time(), state=store.get("app_state") or {}, aliases=store.aliases())
+
+@app.post("/api/restore")
+@auth("manager")
+def backup_restore():
+    j = request.get_json(silent=True) or {}
+    s = j.get("state")
+    if j.get("app") != "warehouse20" or not isinstance(s, dict) or not s.get("v") or len(json.dumps(s)) > 3_000_000: return err("File sao lưu không hợp lệ")
+    store.put("app_state", s)
+    store.audit(session["user"], "khôi phục dữ liệu từ bản sao lưu")
+    return jsonify(ok=True)
+
 # ---------- AppSheet (quản lý) ----------
 @app.post("/api/appsheet/config")
 @auth("manager")

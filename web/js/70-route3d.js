@@ -19,17 +19,28 @@ let SAVED=null;try{SAVED=JSON.parse(localStorage.getItem("sw_pickers")||"null")}
 const nm0=PKD?[PKD.n]:(Array.isArray(SAVED)&&SAVED.length?SAVED.map(cleanName).filter(Boolean):["An","Bình","Chi"]);
 const PKN=(nm0.length?nm0:["An"]).slice(0,12).map((n,i)=>{const ci=PKD?PKD.i:i%6;return{n,ci,c:PAL[ci][0],h:PAL[ci][1]}});
 const PS={},psInit=n=>PS[n]={runs:0,stops:0,qty:0,kg:0,dist:0,time:0};PKN.forEach(p=>psInit(p.n));
-const saveP=()=>{if(PKD)return;try{localStorage.setItem("sw_pickers",JSON.stringify(PKN.map(p=>p.n)))}catch(e){}};
+const saveP=()=>{if(PKD)return;try{localStorage.setItem("sw_pickers",JSON.stringify(PKN.map(p=>p.n)))}catch(e){}
+  if(typeof stSave==="function")stSave(false)};   /* lưu ngay lên máy chủ (80-state.js), không đợi vòng lưu 1,5 giây */
+/* nạp lại danh sách picker từ dữ liệu đã lưu trên máy chủ (giữ nguyên màu của từng người) */
+function setPickers(list){const old=PKN.slice();old.forEach(p=>{if(p.f)sc.remove(p.f)});
+  const seen=new Set(),next=[];(list||[]).slice(0,12).forEach((x,i)=>{const n=cleanName(x&&x.n);if(!n||seen.has(n.toLowerCase()))return;seen.add(n.toLowerCase());
+    const ci=Number.isInteger(x.ci)?((x.ci%6)+6)%6:i%6;next.push({n,ci,c:PAL[ci][0],h:PAL[ci][1]})});
+  if(!next.length)return PKN.forEach(p=>{p.f=fig(p)});
+  PKN.splice(0,PKN.length,...next);PKN.forEach(p=>{p.f=fig(p);if(!PS[p.n])psInit(p.n)});RUN=[];rPkl();rPkT()}
 const lk=(p,g)=>{const o={v:1,n:p.n,i:p.ci,s:{},o:lastCodes};g.forEach(x=>o.s[x.k]=x.q);const u=location.href.split("#")[0]+"#p="+enc(o);
   return'<div class="row" style="margin:6px 0"><input readonly value="'+u+'" style="flex:1;min-width:140px;font-size:12px" onclick="this.select()"><button class="b alt" data-lk="'+u+'">Sao chép link cho '+p.n+"</button></div>"+(location.protocol==="file:"?'<p class="mute">Bạn đang mở file trên máy nên link này chỉ chạy trên máy bạn. Hãy đưa web lên mạng rồi tính lại để lấy link dùng được.</p>':"")};
 function cp(u,b){const t=b.textContent;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>{b.textContent="Đã sao chép ✓";setTimeout(()=>{b.textContent=t},1800)}).catch(()=>prompt("Sao chép link này:",u))}
-function rPkT(){$("#pkt").innerHTML="<tr><th>Picker<th>Lượt chạy<th>Điểm đã lấy<th></tr>"+PKN.map((p,i)=>'<tr><td><span class="dot" style="background:'+p.h+'"></span> <b>'+p.n+"</b><td>"+PS[p.n].runs+"<td>"+PS[p.n].stops+'<td><button class="b alt" data-pd="'+i+'">Xóa</button></tr>').join("")}
+function rPkT(){$("#pkt").innerHTML="<tr><th>Picker<th>Lượt chạy<th>Điểm đã lấy<th></tr>"+PKN.map((p,i)=>'<tr><td><span class="dot" style="background:'+p.h+'"></span> <b>'+p.n+"</b><td>"+PS[p.n].runs+"<td>"+PS[p.n].stops+'<td><button class="b alt" data-pe="'+i+'">Sửa tên</button> <button class="b alt" data-pd="'+i+'">Xóa</button></tr>').join("")}
 $("#pka").onclick=()=>{const n=cleanName($("#pkn").value),m=t=>{$("#pkm").textContent=t};
   if(!n)return m("Hãy nhập tên picker.");if(PKN.some(p=>p.n.toLowerCase()===n.toLowerCase()))return m("Tên này đã có.");if(PKN.length>=12)return m("Tối đa 12 picker.");
   const used=new Set(PKN.map(p=>p.ci)),f=[0,1,2,3,4,5].find(x=>!used.has(x)),ci=f===undefined?PKN.length%6:f,p={n,ci,c:PAL[ci][0],h:PAL[ci][1]};
   p.f=fig(p);PKN.push(p);psInit(n);saveP();$("#pkn").value="";m("Đã thêm "+n+".");rPkl();rPkT();rKpi()};
 $("#pkn").onkeydown=e=>{if(e.key==="Enter")$("#pka").click()};
-$("#pkt").onclick=e=>{const b=e.target.closest("[data-pd]");if(!b)return;const i=+b.dataset.pd,p=PKN[i];
+$("#pkt").onclick=e=>{const pe=e.target.closest("[data-pe]");
+  if(pe){const p=PKN[+pe.dataset.pe],m=t=>{$("#pkm").textContent=t},nn=cleanName(prompt("Tên mới cho "+p.n+":",p.n)||"");
+    if(!nn||nn===p.n)return;if(PKN.some(q=>q!==p&&q.n.toLowerCase()===nn.toLowerCase()))return m("Tên này đã có.");
+    const o=p.n;PS[nn]=PS[o];delete PS[o];p.n=nn;RUN=RUN.filter(r=>r.p!==p);sc.remove(p.f);p.f=fig(p);saveP();rPkl();rPkT();rKpi();m("Đã đổi "+o+" thành "+nn+".");return}
+  const b=e.target.closest("[data-pd]");if(!b)return;const i=+b.dataset.pd,p=PKN[i];
   if(PKN.length<=1){$("#pkm").textContent="Cần giữ lại ít nhất 1 picker.";return}
   RUN=RUN.filter(r=>r.p!==p);sc.remove(p.f);PKN.splice(i,1);delete PS[p.n];saveP();rPkl();rPkT();rKpi();$("#pkm").textContent="Đã xóa "+p.n+"."};
 /* màn hình riêng của picker: chỉ lộ trình của mình, chạm để tích đã lấy */

@@ -1,0 +1,27 @@
+# Blueprint cho Render: New + > Blueprint > chọn repo. Điền ADMIN_USER, ADMIN_PASSWORD, MANAGER_PATH khi được hỏi.
+# Ổ đĩa (disk) giữ dữ liệu khi deploy hoặc khởi động lại; Render chỉ cho gắn ổ đĩa ở gói trả phí (Starter trở lên).
+services:
+  - type: web
+    name: warehouse20
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    disk:
+      name: warehouse-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: DB_PATH
+        value: /var/data/warehouse.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USER
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MANAGER_PATH
+        sync: false

@@ -7,6 +7,7 @@ Web quản lý kho và đơn hàng: nhập/xuất FIFO, lộ trình lấy hàng 
 warehouse20/
 ├─ app.py                  Máy chủ Flask: phục vụ web/ và API
 ├─ requirements.txt        Flask, requests
+├─ render.yaml           Cấu hình deploy Render (web service + ổ đĩa giữ dữ liệu)
 ├─ manager/
 │  └─ manager.html         Trang riêng của quản lý: thêm admin, khóa/mở khóa, đặt lại mật khẩu, xem nhật ký (nằm ngoài web/ nên không mở được bằng tên file)
 ├─ integrations/
@@ -46,13 +47,13 @@ warehouse20/
 Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp nhân viên". Nhân viên trả lời trong hộp thư thì bot im lặng với khách đó. Bot chưa hiểu một cách gọi thì thêm vào "Từ đồng nghĩa" ở hộp thư.
 
 ## Tài khoản và vai trò
-- **Quản lý**: tài khoản `ADMIN_USER` / `ADMIN_PASSWORD` trong file WSGI. Duyệt/từ chối đơn, nhập token, xóa dữ liệu, thêm admin.
+- **Quản lý**: tài khoản `ADMIN_USER` / `ADMIN_PASSWORD` trong biến môi trường trên Render. Duyệt/từ chối đơn, nhập token, xóa dữ liệu, thêm admin.
 - **Admin**: do quản lý thêm. Nhập kho, xuất kho, tạo đơn, trả lời khách, chạy lộ trình; **không** duyệt đơn, không vào cấu hình, không thêm người.
-- **Link riêng của quản lý**: `https://TENBAN.pythonanywhere.com/quan-ly` (đổi bằng biến `MANAGER_PATH` trong file WSGI, nên đặt khó đoán, ví dụ `ql-x8k29`). Chỉ quản lý đăng nhập ở đó mới thêm được admin. Admin đăng nhập ở link này sẽ bị từ chối. Trong web chính, quản lý thấy link ở mục Tích hợp.
+- **Link riêng của quản lý**: `https://TENBAN.onrender.com/quan-ly` (đổi bằng biến `MANAGER_PATH` trong biến môi trường trên Render, nên đặt khó đoán, ví dụ `ql-x8k29`). Chỉ quản lý đăng nhập ở đó mới thêm được admin. Admin đăng nhập ở link này sẽ bị từ chối. Trong web chính, quản lý thấy link ở mục Tích hợp.
 - Khóa một admin thì admin đó mất quyền ngay ở lần bấm tiếp theo (không cần đợi hết phiên).
 - **Lưu người nhập**: đơn, phiếu nhập, phiếu xuất ghi tên người tạo kèm vai trò (Quản lý hoặc Admin). Tên này do máy chủ gắn theo tài khoản đang đăng nhập, sửa trên trình duyệt không đổi được. Đơn Zalo ghi "Bot Zalo" là người nhập và tên quản lý là người duyệt. Phiếu in ra có tên người lập.
 - Mật khẩu được băm. Đăng nhập, tạo đơn/phiếu, duyệt, từ chối, thêm/khóa admin đều ghi vào bảng audit; quản lý xem ở trang `/quan-ly`.
-- **Bắt buộc** đặt `SECRET_KEY` trong file WSGI, không có thì máy chủ không khởi động (khi chạy thử trên máy, đặt `ALLOW_DEV=1`).
+- **Bắt buộc** đặt `SECRET_KEY` trong biến môi trường trên Render, không có thì máy chủ không khởi động (khi chạy thử trên máy, đặt `ALLOW_DEV=1`).
 - Đăng nhập sai 5 lần với một tên trong 5 phút thì tạm khóa tên đó, đếm trong database.
 - Tin nhắn chat quá 90 ngày bị xóa, SĐT và địa chỉ của đơn đã đóng quá 90 ngày bị xóa.
 
@@ -64,6 +65,7 @@ Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp
 - Code nằm ở `web/js/66-algo.js`. Muốn đổi sơ đồ kho thì sửa dòng `ALG.init(...)` ở đầu `70-route3d.js`.
 
 ## Chia việc cho Picker
+- **Danh sách picker lưu trên máy chủ:** thêm, **sửa tên** hoặc xóa picker ở mục Picker là lưu ngay, mở từ máy khác hoặc tải lại trang vẫn còn, không mất. Thống kê của picker giữ nguyên khi đổi tên.
 - Mỗi picker mang tối đa **5 kg** (sửa ở ô "Tối đa kg / picker" trong trang Lộ trình 3D). Đơn nhẹ hơn thì 1 picker; nặng hơn thì hệ thống tự chia thêm picker, chia đều, các picker đi lấy **cùng lúc**.
 - Một mặt hàng nhiều cái có thể chia cho nhiều picker (ví dụ 2 bao gạo 5 kg: mỗi picker 1 bao). Mỗi picker có link riêng chỉ chứa phần của mình.
 - Tích chọn các picker sẵn sàng (không còn giới hạn 3). Nếu số picker sẵn sàng không đủ, web báo cần thêm bao nhiêu người.
@@ -83,20 +85,18 @@ python app.py
 ```
 Mở http://localhost:5000, vào "Tích hợp", đăng nhập, dán token. Webhook Zalo cần địa chỉ HTTPS công khai nên khi chạy localhost sẽ chưa nhận được tin thật.
 
-## Triển khai PythonAnywhere
-1. Tải thư mục lên (git clone repo), mở Bash: `pip install --user -r requirements.txt`.
-2. Tab Web -> tạo Flask app (Manual configuration), file WSGI:
-```python
-import sys, os
-sys.path.insert(0, "/home/TENBAN/warehouse20")
-os.environ["SECRET_KEY"] = "chuoi-ngau-nhien-dai"
-os.environ["ADMIN_USER"] = "winie"
-os.environ["ADMIN_PASSWORD"] = "mat-khau-quan-tri"
-os.environ["MANAGER_PATH"] = "ql-doi-cho-nay"   # link riêng của quản lý: /ql-doi-cho-nay
-from app import app as application
-```
-3. Reload, mở `https://TENBAN.pythonanywhere.com` -> Tích hợp -> đăng nhập -> dán token Zalo -> "Lưu và kiểm tra" -> "Đặt webhook tự động".
-4. Lưu ý: tài khoản miễn phí chỉ gọi ra được các trang trong danh sách cho phép của PythonAnywhere. Nếu báo lỗi kết nối tới bot-api.zaloplatforms.com hoặc appsheet.com thì cần kiểm tra danh sách đó hoặc dùng gói trả phí.
+## Triển khai lên Render (không dùng PythonAnywhere nữa)
+Code đã có sẵn `render.yaml` và `gunicorn` trong `requirements.txt`.
+1. Đẩy code lên GitHub (repo winieshop hoặc warehouse20).
+2. Vào render.com, bấm **New +** > **Blueprint**, chọn repo. Render đọc `render.yaml` và tạo sẵn web service có ổ đĩa.
+3. Khi được hỏi, điền 3 biến: `ADMIN_USER` (tên quản lý), `ADMIN_PASSWORD` (mật khẩu quản lý), `MANAGER_PATH` (đuôi link riêng của quản lý, ví dụ `ql-x8k29`). `SECRET_KEY` Render tự tạo.
+4. Bấm Apply, đợi build xong. Mở `https://TENBAN.onrender.com`, đăng nhập bằng tài khoản quản lý. Link thêm admin là `https://TENBAN.onrender.com/TÊN-MANAGER_PATH`.
+5. Vào Tích hợp, dán token Zalo, "Lưu và kiểm tra", "Đặt webhook tự động".
+6. Sau này sửa code chỉ cần `git push`, Render tự deploy lại. Dữ liệu nằm trên ổ đĩa nên không mất.
+
+**Quan trọng về dữ liệu:** toàn bộ dữ liệu (đơn, kho, phiếu, picker, tài khoản admin, token) nằm trong file `/var/data/warehouse.db` trên ổ đĩa của Render. Render chỉ cho gắn ổ đĩa ở gói trả phí (từ Starter). Gói miễn phí không có ổ đĩa: mỗi lần deploy hoặc khởi động lại, dữ liệu bị xóa sạch. Nếu bắt buộc dùng gói miễn phí, hãy vào trang riêng của quản lý bấm **Tải bản sao lưu** thường xuyên (sao lưu gồm đơn, kho, phiếu, picker; chưa gồm tài khoản admin và token), rồi **Khôi phục từ file** sau khi web khởi động lại.
+
+Nếu không dùng Blueprint, tạo Web Service tay: Build `pip install -r requirements.txt`, Start `gunicorn app:app --workers 1 --threads 4 --timeout 60 --bind 0.0.0.0:$PORT`, thêm Disk gắn tại `/var/data`, rồi đặt biến `DB_PATH=/var/data/warehouse.db`, `SECRET_KEY`, `ADMIN_USER`, `ADMIN_PASSWORD`, `MANAGER_PATH`.
 
 ## Bảo mật
 - Đăng nhập bằng tên (ADMIN_USER, mặc định admin) và mật khẩu (ADMIN_PASSWORD).

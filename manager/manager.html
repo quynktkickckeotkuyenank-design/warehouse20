@@ -28,6 +28,12 @@
     </div>
 
     <div class="card tw"><h3>Danh sách admin</h3><table id="ut"></table></div>
+    <div class="card"><h3>Sao lưu dữ liệu kho</h3>
+      <p class="mute">Tải về một file chứa đơn, kho, phiếu và danh sách picker. Nên tải đều đặn và trước khi đổi cách deploy. Chưa gồm tài khoản admin và token Zalo.</p>
+      <div class="row"><button class="b" id="bk">Tải bản sao lưu</button><input type="file" id="rf" accept=".json,application/json"><button class="b alt" id="rs">Khôi phục từ file</button></div>
+      <p class="mute" id="bm"></p>
+    </div>
+
     <div class="card tw"><h3>Nhật ký gần đây</h3><table id="lt"></table></div>
   </div>
 </main>
@@ -53,6 +59,13 @@ $("#aa").onclick=async()=>{const r=await api("/api/users",{username:$("#an").val
 document.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;
   if(b.dataset.t){const r=await api("/api/users/active",{username:b.dataset.t,active:b.dataset.v==="1"});if(!r.ok)alert(r.error);load()}
   if(b.dataset.p){const pw=prompt("Mật khẩu mới cho "+b.dataset.p+" (từ 8 ký tự):");if(!pw)return;const r=await api("/api/users/password",{username:b.dataset.p,password:pw});alert(r.ok?"Đã đặt lại mật khẩu.":r.error)}});
+$("#bk").onclick=async()=>{const r=await api("/api/backup");if(!r.state){$("#bm").textContent=r.error||"Không tải được";return}
+  const{status,...d}=r;const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:"application/json"}));
+  a.download="sao-luu-kho-"+new Date().toISOString().slice(0,10)+".json";a.click();$("#bm").textContent="Đã tải bản sao lưu."};
+$("#rs").onclick=async()=>{const f=$("#rf").files[0];if(!f){$("#bm").textContent="Chọn file sao lưu trước.";return}
+  if(!confirm("Khôi phục sẽ thay toàn bộ đơn, kho, phiếu và picker hiện tại bằng nội dung trong file. Tiếp tục?"))return;
+  let j;try{j=JSON.parse(await f.text())}catch(e){$("#bm").textContent="File không đọc được.";return}
+  const r=await api("/api/restore",j);$("#bm").textContent=r.ok?"Đã khôi phục. Mở lại trang kho để thấy dữ liệu.":(r.error||"Không khôi phục được");load()};
 load();
 </script>
 </body>
