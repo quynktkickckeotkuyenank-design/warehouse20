@@ -1,0 +1,6 @@
+data/*.db
+data/*.db-journal
+.env
+__pycache__/
+*.pyc
+venv/
