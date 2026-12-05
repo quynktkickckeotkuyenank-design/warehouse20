@@ -2,7 +2,7 @@
 const LV={sel:"",convs:[],log:[],busy:false};
 const STN={idle:"Rảnh",choose:"Đang chọn món",qty:"Hỏi số lượng",shipping:"Hỏi giao hàng",review:"Chờ khách ok",waiting:"Chờ quản lý duyệt",staff:"Nhân viên xử lý"};
 const zlYmd=t=>new Date(t*1000).toLocaleDateString("sv"),zlHm=t=>new Date(t*1000).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"});
-function syncZl(list){let ch=false;
+function syncZl(list){if(typeof EDBUSY!=="undefined"&&EDBUSY)return;let ch=false;
   list.forEach(s=>{const o=ORD.find(x=>x.c===s.code),f={c:s.code,who:s.who,ph:s.phone,ad:s.addr,it:s.items,src:"Zalo",sid:s.id,ap:s.approved_by||"",d:zlYmd(s.created),h:zlHm(s.created)};
     if(!o){ORD.push({...f,st:s.status});ch=true;return}
     if(o.st==="Đã hoàn thành"&&s.status==="Đã xác nhận"){zlCall(o,"done");return}      /* thử lại nếu lần báo hoàn thành trước bị lỗi */

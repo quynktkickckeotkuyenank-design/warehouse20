@@ -26,6 +26,7 @@ warehouse20/
       ├─ 20-phieu.js       In phiếu
       ├─ 30-orders.js      Đơn hàng
       ├─ 40-inbox.js       Hộp thư Zalo, bot tự tạo đơn, hỏi thông tin ship
+      ├─ 35-sua.js         Sửa đơn hàng, phiếu nhập, phiếu xuất (có kiểm tra tồn kho, tự hoàn lại nếu lỗi)
       ├─ 50-kpi.js         KPI
       ├─ 05-theme.js       Nút chế độ sáng / tối
       ├─ 65-livechat.js    Hộp thư Zalo thật (nhiều khách), đồng bộ đơn Zalo, từ đồng nghĩa, tài khoản
@@ -45,6 +46,15 @@ warehouse20/
 6. "Đồng bộ đơn đã xác nhận" gửi đơn sang AppSheet, mỗi mã đơn một lần.
 
 Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp nhân viên". Nhân viên trả lời trong hộp thư thì bot im lặng với khách đó. Bot chưa hiểu một cách gọi thì thêm vào "Từ đồng nghĩa" ở hộp thư.
+
+## Sửa đơn và phiếu
+- Mục **Đơn hàng**, **Nhập kho**, **Xuất kho** đều có nút **Sửa**; lưu xong dữ liệu tự ghi lên máy chủ ngay.
+- **Đơn hàng**: sửa người mua, SĐT, địa chỉ, sản phẩm, số lượng (trừ đơn đã từ chối). Đơn đã xác nhận phải đủ tồn khả dụng. Đơn đã hoàn thành mà đổi hàng thì phiếu xuất đi kèm được sửa theo. Đơn Zalo cũng được cập nhật ở máy chủ.
+- **Phiếu nhập**: sửa nhà cung cấp, ngày nhập, mặt hàng. Số lượng mới không được nhỏ hơn phần đã xuất khỏi lô; dòng đã có hàng xuất thì không xóa được.
+- **Phiếu xuất**: hàng của phiếu cũ được hoàn về đúng lô, rồi xuất lại theo FIFO. Phiếu theo đơn thì số lượng của đơn đổi theo.
+- Không sửa được nếu làm tồn kho thấp hơn số đang giữ cho đơn đã xác nhận. Bất kỳ bước nào lỗi thì kho trở lại như trước khi sửa.
+- Người sửa và giờ sửa hiển thị cạnh đơn/phiếu (tên do máy chủ gắn) và ghi vào nhật ký ở trang quản lý. Phiếu in ra có dòng "Đã chỉnh sửa lúc …".
+- Đơn đã đồng bộ sang AppSheet rồi thì sửa không tự gửi lại (mỗi mã đơn chỉ đồng bộ một lần).
 
 ## Tài khoản và vai trò
 - **Quản lý**: tài khoản `ADMIN_USER` / `ADMIN_PASSWORD` trong biến môi trường trên Render. Duyệt/từ chối đơn, nhập token, xóa dữ liệu, thêm admin.

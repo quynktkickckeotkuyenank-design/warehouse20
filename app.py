@@ -220,6 +220,21 @@ def zl_order_act(oid, act):
         store.save_conv(o["chat_id"], state="idle", draft={})
         sent = send_and_log(o["chat_id"], bot.T["approved" if act == "approve" else "rejected"].format(code=o["code"]), "bot")
         return jsonify(ok=True, sent=bool(sent))
+    if act == "edit":
+        if o["status"] == "Đã từ chối": return err("Đơn đã bị từ chối, không sửa được")
+        j = request.get_json(silent=True) or {}
+        who, phone, addr = str(j.get("who", "")).strip()[:80], str(j.get("phone", "")).strip()[:30], str(j.get("addr", "")).strip()[:200]
+        skus = {p[0] for p in auto_reply.catalog()}
+        items = j.get("items")
+        if not who: return err("Thiếu tên người mua")
+        if not isinstance(items, dict) or not items or len(items) > 100: return err("Đơn cần ít nhất một mặt hàng")
+        clean = {}
+        for k, v in items.items():
+            if k not in skus or isinstance(v, bool) or not isinstance(v, int) or not 0 < v <= 100000: return err("Mặt hàng hoặc số lượng không hợp lệ")
+            clean[k] = v
+        store.update_order(oid, who, phone, addr, clean)
+        store.audit(session["user"], f"sửa đơn {o['code']}")
+        return jsonify(ok=True)
     if act == "done":
         if not store.set_status(oid, "Đã hoàn thành", "Đã xác nhận"): return err("Đơn chưa ở trạng thái đã xác nhận")
         store.audit(session["user"], f"hoàn thành {o['code']}")
@@ -251,7 +266,15 @@ def stamp(old, new):
     for key, idk in (("ORD", "c"), ("PNS", "code"), ("PXS", "code")):
         before = {x.get(idk): x for x in (old.get(key) or []) if isinstance(x, dict)}
         for x in new.get(key) or []:
-            if not isinstance(x, dict) or x.get("sid"): continue           # đơn Zalo do bot tạo, người duyệt lưu ở bảng riêng
+            if not isinstance(x, dict): continue
+            old = before.get(x.get(idk)) or {}
+            ed = x.get("ed")                                               # dấu "đã sửa": tên người sửa do máy chủ gắn, trình duyệt không giả được
+            if isinstance(ed, dict) and ed.get("t") != (old.get("ed") or {}).get("t"):
+                x["ed"] = {"u": session.get("user", ""), "r": session.get("role", ""), "t": str(ed.get("t", ""))[:20]}
+                if not x.get("sid"): store.audit(session["user"], f"sửa {'đơn' if key == 'ORD' else 'phiếu'} {x.get(idk)}")
+            elif old.get("ed"): x["ed"] = old["ed"]
+            else: x.pop("ed", None)
+            if x.get("sid"): continue                                      # đơn Zalo do bot tạo, người duyệt lưu ở bảng riêng
             if x.get(idk) in before:
                 if before[x[idk]].get("by"): x["by"] = before[x[idk]]["by"]
                 else: x.pop("by", None)
