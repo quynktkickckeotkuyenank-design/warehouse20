@@ -3,7 +3,7 @@ Chỉ dùng câu trả lời cố định (không tự viết câu, không hứa
 
 Trạng thái: idle -> choose/qty (hỏi lại khi chưa rõ) -> shipping (SĐT, địa chỉ) -> review (khách nói ok) -> waiting (chờ quản lý) ; staff = giao nhân viên."""
 import difflib, re
-from . import auto_reply, store
+from . import ai_groq, auto_reply, store
 
 norm = auto_reply.norm
 STOP = set("cho minh toi em shop lay mua dat goi hop chai lon tui san pham va cai thung sp phan a anh chi nhe nha oi ban".split())
@@ -109,6 +109,29 @@ def _fail(chat, c, out):
     if n >= 2: store.save_conv(chat, state="staff", fails=0); out.append(T["staff"])
     else: store.save_conv(chat, fails=n); out.append(T["unclear"])
 
+def _try_ai(chat, c, text, out):
+    """Dùng Groq AI hiểu câu tự nhiên; trả True nếu đã xử lý được, False để chạy luật cứng."""
+    ai = ai_groq.understand(text, auto_reply.catalog(), c["state"], c["draft"])
+    if not ai:
+        return False
+    d = c["draft"]
+    if ai["intent"] == "staff":
+        store.save_conv(chat, state="staff"); out.append(T["staff"]); return True
+    if ai["intent"] == "cancel":
+        if c["state"] == "waiting": store.save_conv(chat, state="staff"); out.append(T["staff"]); return True
+        store.save_conv(chat, state="idle", draft={}, fails=0); out.append(T["cancel"] if d.get("items") or d.get("queue") else T["no_draft"]); return True
+    if ai["items"] or ai["phone"] or ai["addr"]:
+        d.setdefault("items", {})
+        for it in ai["items"]: d["items"][it["sku"]] = d["items"].get(it["sku"], 0) + it["qty"]
+        _ship(text, d)
+        if ai["phone"]: d["phone"] = ai["phone"]
+        if ai["addr"]: d["addr"] = ai["addr"]
+        if ai["who"]: d["who"] = ai["who"]
+        store.save_conv(chat, draft=d, fails=0); _next(chat, store.conv(chat), out); return True
+    if ai["intent"] == "chat" and ai["reply"]:
+        out.append(ai["reply"]); return True
+    return False
+
 def handle(chat, name, text):
     try: return _handle(chat, name, text)
     except Exception:
@@ -142,7 +165,9 @@ def _handle(chat, name, text):
             d["queue"].pop(0); d["items"][q["sku"]] = d["items"].get(q["sku"], 0) + v
         c["draft"] = d; store.save_conv(chat, draft=d, fails=0); _next(chat, store.conv(chat), out); return out
     if st == "shipping":
-        _ship(text, d); store.save_conv(chat, draft=d); _next(chat, store.conv(chat), out); return out
+        _ship(text, d)
+        if not (d.get("phone") and d.get("addr")) and _try_ai(chat, c, text, out): return out
+        store.save_conv(chat, draft=d); _next(chat, store.conv(chat), out); return out
     if st == "review":
         if YES.fullmatch(g):
             oid, code = store.add_order(chat, d.get("who") or name, d["phone"], d["addr"], d["items"])
@@ -154,8 +179,11 @@ def _handle(chat, name, text):
     r = auto_reply.reply(text)
     if r: return [r]
     rows = parse_items(text)
+    need_ai = (not rows or not all(x["sku"] and x["qty"] and not x.get("box") for x in rows)
+               or "?" in text or bool(re.search(r"\b(khong|ko|tu van|hoi|gia|con hang|bao nhieu)\b", g)))
+    if need_ai and _try_ai(chat, c, text, out): return out
     if not any(x["sku"] or x["cands"] for x in rows): _fail(chat, c, out); return out
-    d.setdefault("items", {}); d["queue"] = []
+    d.setdefault("items", {}); d["queue"] = []; _ship(text, d)
     for x in rows:
         if x["sku"] and x["qty"] and not x.get("box"): d["items"][x["sku"]] = d["items"].get(x["sku"], 0) + x["qty"]
         elif x["sku"] or x["cands"]: d["queue"].append({k: x.get(k) for k in ("sku", "qty", "cands", "box")})

@@ -164,10 +164,17 @@ def zalo_config():
 @app.post("/api/zalo/test")
 @auth("manager")
 def zalo_test():
+    z = store.zalo()
     try:
-        t = store.zalo()["token"]; me = zalo_bot.call(t, "getMe"); wh = zalo_bot.call(t, "getWebhookInfo")
+        me = zalo_bot.call(z["token"], "getMe")
     except zalo_bot.ZaloError as e: return err(str(e))
-    return jsonify(ok=True, bot=me.get("account_name"), webhook=wh.get("url") or "(chưa đặt)")
+    wh_url = "(đã đặt trên máy chủ)" if z.get("secret") else "(chưa đặt)"
+    try:
+        wh = zalo_bot.call(z["token"], "getWebhookInfo")
+        if isinstance(wh, dict) and wh.get("url"): wh_url = wh["url"]
+    except zalo_bot.ZaloError:
+        pass
+    return jsonify(ok=True, bot=me.get("account_name"), webhook=wh_url)
 
 @app.post("/api/zalo/webhook")
 @auth("manager")
