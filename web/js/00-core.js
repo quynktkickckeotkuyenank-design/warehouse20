@@ -1,7 +1,8 @@
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const COL=[0xffd6a5,0xfff1a8,0xe3d4ff,0xc9f2dc,0xffc9de];
+/* màu thùng hàng theo nhóm: đậm để nổi trên kệ tối (xanh dương, vàng, xanh lá, đỏ, xám xanh) */
+const COL=[0x3b82f6,0xeab308,0x22c55e,0xef4444,0x64748b];
 const ME=()=>({u:(typeof API!=="undefined"&&API.user)||"máy này",r:typeof ROLE!=="undefined"?ROLE:"manager"});   /* ai đang đăng nhập (máy chủ gắn lại cho chắc) */
 const WHOB=b=>b&&b.u?esc(b.u)+" ("+(b.r==="manager"?"Quản lý":"Admin")+")":"–";
 const pad=n=>String(n).padStart(2,"0"),today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())},hhmm=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())},ngay=d=>d.split("-").reverse().join("/");
