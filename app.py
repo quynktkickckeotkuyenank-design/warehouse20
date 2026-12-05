@@ -4,9 +4,26 @@ import hmac, json, os, re, secrets, time
 from functools import wraps
 from flask import Flask, jsonify, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
-from integrations import appsheet, auto_reply, bot, store, zalo_bot
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+
+def _load_env(path=os.path.join(ROOT, ".env")):
+    """Nạp biến môi trường từ file .env (nếu có), không ghi đè biến đã đặt sẵn trên hệ thống."""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if not s or s.startswith("#") or "=" not in s:
+                continue
+            k, v = s.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k:
+                os.environ.setdefault(k, v)
+
+_load_env()
+from integrations import appsheet, auto_reply, bot, store, zalo_bot
 if not os.environ.get("SECRET_KEY") and os.environ.get("ALLOW_DEV") != "1":
     raise RuntimeError("Hãy đặt biến môi trường SECRET_KEY (chuỗi ngẫu nhiên dài) trong file WSGI trước khi chạy.")
 app = Flask(__name__, static_folder=os.path.join(ROOT, "web"), static_url_path="")

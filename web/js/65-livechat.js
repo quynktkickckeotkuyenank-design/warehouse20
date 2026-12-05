@@ -10,7 +10,7 @@ function syncZl(list){if(typeof EDBUSY!=="undefined"&&EDBUSY)return;let ch=false
     Object.assign(o,f)});
   if(ch){rOrd();rOl();rKpi();rZk()}}
 function rLive(){const el=$("#live");if(!el)return;
-  if(!API.authed||!API.s||!API.s.zalo.configured){el.innerHTML="";return}
+  if(!API.authed||!API.s||!API.s.zalo||!API.s.zalo.configured){el.innerHTML="";return}
   const keep=$("#lv-in"),val=keep?keep.value:"",foc=keep&&document.activeElement===keep;
   if(!LV.sel&&LV.convs.length)LV.sel=LV.convs[0].chat_id;
   const cv=LV.convs.find(c=>c.chat_id===LV.sel),th=LV.log.filter(l=>l.chat_id===LV.sel);
@@ -21,13 +21,14 @@ function rLive(){const el=$("#live");if(!el)return;
   +'<h4>Từ đồng nghĩa</h4><p class="mute">Bot chưa hiểu một cách gọi? Thêm vào đây.</p><input id="al-a" placeholder="Khách hay gọi, VD: hảo hảo gà" style="width:100%"><select id="al-s" style="width:100%;margin-top:6px">'+P.map(p=>'<option value="'+p[0]+'">'+p[0]+" - "+esc(p[1])+"</option>").join("")+'</select><p><button class="b alt" data-lv="alias">Thêm</button></p><p class="mute" id="al-m"></p></div></div></div>';
   const n=$("#lv-in");if(n){n.value=val;if(foc)n.focus()}const b=$("#lv-th");if(b)b.scrollTop=1e5}
 async function lvPoll(){
-  if(!BOOTED||!API.authed||!API.s||!API.s.zalo.configured||LV.busy)return;LV.busy=true;
+  if(!BOOTED||!API.authed||!API.s||!API.s.zalo||!API.s.zalo.configured||LV.busy)return;LV.busy=true;
   try{const[a,b]=await Promise.all([api("/api/zl/inbox"),api("/api/zl/orders")]);if(a.ok){LV.convs=a.convs;LV.log=a.log;rLive()}if(b.ok)syncZl(b.orders)}catch(e){}finally{LV.busy=false}}
 document.addEventListener("click",async e=>{
   const t=e.target,cv=t.dataset&&t.dataset.cv,lv=t.dataset&&t.dataset.lv,us=t.dataset&&t.dataset.us;
   if(cv){LV.sel=cv;rLive();return}
-  if(lv==="send"){const x=$("#lv-in").value.trim();if(!x||!LV.sel)return;t.disabled=true;const r=await api("/api/zalo/send",{chat_id:LV.sel,text:x});
-    if(r.ok){$("#lv-in").value="";lvPoll()}else say("lv-m",r.error||"Không gửi được");t.disabled=false}
+  if(lv==="send"){const x=$("#lv-in").value.trim();if(!x||!LV.sel)return;t.disabled=true;
+    try{const r=await api("/api/zalo/send",{chat_id:LV.sel,text:x});if(r.ok){$("#lv-in").value="";lvPoll()}else say("lv-m",r.error||"Không gửi được")}
+    catch(err){say("lv-m","Không gọi được máy chủ.")}finally{t.disabled=false}}
   if(lv==="alias"){const r=await api("/api/aliases",{alias:$("#al-a").value,sku:$("#al-s").value});say("al-m",r.ok?"Đã thêm. Bot sẽ hiểu cách gọi này.":r.error)}
 });
 function rUsers(){const el=$("#usr");if(!el||!API.authed||API.s.role!=="manager")return;
