@@ -126,6 +126,11 @@ def get_order(oid):
     if r: r["items"] = json.loads(r["items"]); r["code"] = "ZL%04d" % r["id"]
     return r
 
+def update_order(oid, who, phone, addr, items):
+    with conn() as c:
+        return c.execute("UPDATE zl_orders SET who=?,phone=?,addr=?,items=?,updated=? WHERE id=?",
+                         (who, phone, addr, json.dumps(items), time.time(), oid)).rowcount > 0
+
 def set_status(oid, new, expect, by=""):
     with conn() as c:
         return c.execute("UPDATE zl_orders SET status=?,updated=?,approved_by=CASE WHEN ?!='' THEN ? ELSE approved_by END WHERE id=? AND status=?", (new, time.time(), by, by, oid, expect)).rowcount > 0

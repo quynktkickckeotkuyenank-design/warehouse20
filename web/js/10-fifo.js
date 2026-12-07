@@ -37,7 +37,7 @@ const reset=k=>{$("#l-"+k).innerHTML=rowH};
 function addRow(k,s){const c=$("#l-"+k);let r=c.lastElementChild;
   if(!(r&&!r.querySelector(".sk").value&&!r.querySelector(".qt").value)){c.insertAdjacentHTML("beforeend",rowH);r=c.lastElementChild}
   const i=r.querySelector(".sk");if(s){i.value=s+" - "+name(s);i.dispatchEvent(new Event("input",{bubbles:true}));r.querySelector(".qt").focus()}else i.focus();return r}
-["in","out","ord"].forEach(k=>{reset(k);const c=$("#l-"+k);$("#add-"+k).onclick=()=>addRow(k);
+["in","out","ord","ed"].forEach(k=>{reset(k);const c=$("#l-"+k);$("#add-"+k).onclick=()=>addRow(k);
   c.onclick=e=>{if(e.target.classList.contains("del")){const r=e.target.closest(".ln");if(c.children.length>1)r.remove();else{r.querySelector(".sk").value="";r.querySelector(".qt").value="";r.querySelector(".hint").textContent=""}}};
   c.oninput=e=>{const r=e.target.closest(".ln");if(!r)return;const s=pick(r.querySelector(".sk").value);r.querySelector(".hint").textContent=s?"Tồn "+tot(s)+" "+unit(s)+" · "+loc(s):""};
   c.onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("qt")){e.preventDefault();addRow(k)}}});

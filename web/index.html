@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Smart Warehouse</title>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -76,6 +76,9 @@
 <section id="p-hub"><h1>Tích hợp Zalo và AppSheet</h1><div id="hub"></div></section>
 </main>
 <div id="pa"></div><datalist id="dl"></datalist>
+<div id="edm"><div class="card"><h3 id="ed-t"></h3><p class="mute" id="ed-note"></p><div id="ed-top"></div><div id="l-ed"></div>
+<div class="row"><button class="b alt" id="add-ed" type="button">+ Thêm mặt hàng</button></div><p class="mute" id="ed-m" style="color:var(--redt)"></p>
+<div class="row"><button class="b" id="ed-ok" type="button">Lưu thay đổi</button><button class="b alt" id="ed-no" type="button">Hủy</button></div></div></div>
 <button id="theme" class="b alt" type="button" aria-label="Đổi chế độ sáng tối">Chế độ tối</button>
 <div id="lock"><div class="card"><h3>Đăng nhập quản trị</h3><p class="mute">Nhập tên đăng nhập và mật khẩu để mở dữ liệu kho và đơn hàng.</p><div class="row"><input id="lk-us" autocomplete="username" placeholder="Tên đăng nhập"><input id="lk-pw" type="password" autocomplete="current-password" placeholder="Mật khẩu"><button class="b" id="lk-go" type="button">Đăng nhập</button></div><p class="mute" id="lk-m"></p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -84,6 +87,7 @@
 <script src="js/10-fifo.js"></script>
 <script src="js/20-phieu.js"></script>
 <script src="js/30-orders.js"></script>
+<script src="js/35-sua.js"></script>
 <script src="js/40-inbox.js"></script>
 <script src="js/50-kpi.js"></script>
 <script src="js/60-integrations.js"></script>
