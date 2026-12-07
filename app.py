@@ -233,6 +233,7 @@ def zl_order_act(oid, act):
             if k not in skus or isinstance(v, bool) or not isinstance(v, int) or not 0 < v <= 100000: return err("Mặt hàng hoặc số lượng không hợp lệ")
             clean[k] = v
         store.update_order(oid, who, phone, addr, clean)
+        store.touch_customer(o["chat_id"], who, phone, addr, force=True, by=session["user"])      # sửa đơn thì hồ sơ khách cũng theo
         store.audit(session["user"], f"sửa đơn {o['code']}")
         return jsonify(ok=True)
     if act == "done":
@@ -240,6 +241,31 @@ def zl_order_act(oid, act):
         store.audit(session["user"], f"hoàn thành {o['code']}")
         return jsonify(ok=True)
     return err("Thao tác không hợp lệ")
+
+
+# ---------- Lịch sử khách Zalo: tin nhắn, đơn đã mua, hồ sơ (sửa được, đồng bộ với đơn) ----------
+@app.get("/api/zl/customers")
+@auth()
+def zl_customers():
+    return jsonify(ok=True, customers=store.customer_list())
+
+@app.get("/api/zl/customer/<chat>")
+@auth()
+def zl_customer(chat):
+    d = store.customer_detail(chat)
+    return jsonify(ok=True, **d) if d else err("Không thấy khách này", 404)
+
+@app.post("/api/zl/customer/<chat>/edit")
+@auth()
+def zl_customer_edit(chat):
+    if not store.customer_detail(chat): return err("Không thấy khách này", 404)
+    j = request.get_json(silent=True) or {}
+    name, phone, addr, note = (str(j.get(k, "")).strip() for k in ("name", "phone", "addr", "note"))
+    if not name: return err("Thiếu tên khách")
+    if phone and not re.fullmatch(r"\+?[0-9 .\-]{8,15}", phone): return err("Số điện thoại chưa đúng")
+    changed = store.customer_save(chat, name[:80], phone[:30], addr[:200], note[:500], bool(j.get("sync")), session["user"])
+    store.audit(session["user"], f"sửa hồ sơ khách {name[:40]}" + (f", đồng bộ đơn {', '.join(changed)}" if changed else ""))
+    return jsonify(ok=True, changed=changed)
 
 @app.get("/api/aliases")
 @auth()

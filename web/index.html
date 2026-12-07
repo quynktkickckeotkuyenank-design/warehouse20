@@ -19,18 +19,22 @@
   <button data-p="out">Xuất kho</button>
   <button data-p="stock">Tồn kho và lô</button>
   <button data-p="inbox">Hộp thư Zalo</button>
+  <button data-p="hist">Lịch sử Zalo</button>
   <button data-p="hub">Tích hợp</button>
 </aside>
 <main>
 <section id="p-route">
   <h1>Lộ trình lấy hàng 3D</h1>
-  <div class="card"><div class="adm"><b>Đơn cần lấy:</b><div id="ol" class="tw"></div><span class="mute" id="gh"></span></div>
+  <div id="pkhead"></div>
+  <div class="card" id="rctl"><div class="adm"><b>Đơn cần lấy:</b><div id="ol" class="tw"></div><span class="mute" id="gh"></span></div>
   <div class="row pkrow" style="margin-top:8px"><b>Picker sẵn sàng:</b><span id="pkl" class="row"></span></div>
   <div class="row" style="margin-top:10px"><button class="b" id="go">Tính lộ trình và chạy</button><button class="b alt" id="rp">Chạy lại</button>
   <label class="mute">Tối đa kg / picker <input id="mk" type="number" min="1" step="0.5" value="5" style="width:80px"></label><label class="mute">Tốc độ <select id="sp"><option value="1">Thường</option><option value="2">Nhanh</option><option value="0.5">Chậm</option></select></label></div>
   <div class="row pkrow" style="margin-top:8px"><label><b>Thuật toán tìm đường:</b> <select id="al"><option value="dijkstra">Dijkstra</option><option value="astar">A* (A-Star)</option><option value="bfs">BFS</option><option value="bellman">Bellman-Ford</option><option value="floyd">Floyd-Warshall</option></select></label><button class="b alt" id="ca" type="button">So sánh 5 thuật toán</button></div>
   <p class="mute" id="rs">Chọn đơn và Picker rồi bấm tính. Kéo chuột để xoay và nghiêng kho, lăn chuột để phóng to. Hệ thống chia điểm lấy cho các Picker theo dãy kệ và số lượng. Thuật toán Nearest Neighbor chỉ là gợi ý nhanh, chưa chắc tối ưu tuyệt đối. Trang demo này không trừ kho.</p></div>
   <div id="cmp"></div>
+  <div id="lg"></div>
+  <button class="b alt" id="mapbtn" type="button">Xem sơ đồ đường đi trong kho</button>
   <div id="cv"></div>
   <div id="pg" class="card" style="display:none;margin-top:16px"></div>
   <div id="steps" class="grid" style="margin-top:16px"></div>
@@ -38,7 +42,7 @@
 <section id="p-pk"><h1>Picker</h1>
   <div class="card"><div class="row"><input id="pkn" placeholder="Tên picker mới (ví dụ: Lan)" maxlength="20"><button class="b" id="pka">Thêm picker</button></div><p class="mute" id="pkm">Hệ thống tự dùng đủ số picker theo khối lượng (mặc định mỗi người tối đa 5 kg), các picker lấy hàng cùng lúc.</p></div>
   <div class="card tw"><table id="pkt"></table></div>
-  <div class="card"><h3>Gửi lộ trình riêng cho từng picker</h3><ol><li>Vào <b>Lộ trình 3D</b>, chọn đơn và các picker rồi bấm <b>Tính lộ trình và chạy</b>.</li><li>Ở thẻ của từng picker, bấm <b>Sao chép link</b> rồi gửi qua Zalo cho đúng người.</li><li>Picker mở link: chỉ thấy lộ trình của mình (không thấy đơn, khách hàng hay KPI), chạm từng dòng để đánh dấu đã lấy.</li></ol>
+  <div class="card"><h3>Gửi lộ trình riêng cho từng picker</h3><ol><li>Vào <b>Lộ trình 3D</b>, chọn đơn và các picker rồi bấm <b>Tính lộ trình và chạy</b>.</li><li>Ở thẻ của từng picker, bấm <b>Sao chép link</b> rồi gửi qua Zalo cho đúng người.</li><li>Picker mở link (không cần đăng nhập): chỉ thấy danh sách hàng cần lấy của mình (tên, số lượng, khu/tầng/vị trí), không thấy đơn, khách hàng hay KPI. Chạm từng dòng để đánh dấu đã lấy.</li></ol>
   <p class="mute">Link chỉ chạy được khi web đã đưa lên mạng. Dấu tích nằm trên điện thoại của picker, chưa tự gửi ngược về admin. Muốn đồng bộ thật cần máy chủ.</p></div></section>
 <section id="p-orders"><h1>Đơn hàng</h1>
 <div class="card"><h3>Tạo đơn mới</h3><p class="mute">Gõ mã hoặc tên sản phẩm rồi chọn gợi ý. Nhấn Enter ở ô số lượng để thêm dòng mới.</p><div class="row"><input id="ob-who" placeholder="Tên người mua (bắt buộc)"><input id="ob-ph" placeholder="Số điện thoại"><input id="ob-ad" placeholder="Địa chỉ giao hàng" style="flex:1;min-width:200px"></div>
@@ -72,6 +76,7 @@
     <div class="row" style="margin-top:8px"><input id="cr" placeholder="Khách nhắn thử..." style="flex:1;min-width:0"><button class="b alt" id="cs">Gửi</button></div></div>
   </div>
 </section>
+<section id="p-hist"><h1>Lịch sử Zalo</h1><div id="hs"></div></section>
 <section id="p-kpi" class="on"><h1>KPI</h1><div id="kp"></div><div class="card"><h3>Dữ liệu</h3><p class="mute" id="st-info">Dữ liệu tự động lưu, tải lại trang không bị mất.</p><button class="b alt" id="st-reset" type="button">Xóa đơn, phiếu, tin nhắn và đặt kho về ban đầu</button></div></section>
 <section id="p-hub"><h1>Tích hợp Zalo và AppSheet</h1><div id="hub"></div></section>
 </main>
@@ -92,6 +97,7 @@
 <script src="js/50-kpi.js"></script>
 <script src="js/60-integrations.js"></script>
 <script src="js/65-livechat.js"></script>
+<script src="js/67-lichsu.js"></script>
 <script src="js/66-algo.js"></script>
 <script src="js/70-route3d.js"></script>
 <script src="js/80-state.js"></script>

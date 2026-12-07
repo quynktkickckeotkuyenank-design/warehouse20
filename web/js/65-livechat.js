@@ -7,6 +7,7 @@ function syncZl(list){if(typeof EDBUSY!=="undefined"&&EDBUSY)return;let ch=false
     if(!o){ORD.push({...f,st:s.status});ch=true;return}
     if(o.st==="Đã hoàn thành"&&s.status==="Đã xác nhận"){zlCall(o,"done");return}      /* thử lại nếu lần báo hoàn thành trước bị lỗi */
     if(o.st!==s.status&&o.st!=="Đã hoàn thành"){o.st=s.status;ch=true}
+    if((o.who||"")!==(f.who||"")||(o.ph||"")!==(f.ph||"")||(o.ad||"")!==(f.ad||"")||JSON.stringify(o.it)!==JSON.stringify(f.it))ch=true;   /* sửa tên/SĐT/địa chỉ/món ở nơi khác (Lịch sử Zalo) thì vẽ lại bảng */
     Object.assign(o,f)});
   if(ch){rOrd();rOl();rKpi();rZk()}}
 function rLive(){const el=$("#live");if(!el)return;
@@ -16,7 +17,7 @@ function rLive(){const el=$("#live");if(!el)return;
   const cv=LV.convs.find(c=>c.chat_id===LV.sel),th=LV.log.filter(l=>l.chat_id===LV.sel);
   el.innerHTML='<div class="card"><h3>Hộp thư Zalo thật</h3><p class="mute">Mỗi khách một cuộc trò chuyện riêng, bot chỉ dùng câu trả lời cố định. Khách nói “ok” chỉ gửi đơn cho quản lý; quản lý bấm Duyệt ở mục Đơn hàng mới là xác nhận. Nhân viên trả lời thì bot im lặng với khách đó.</p><div class="chat"><div>'
   +'<div class="box" id="lv-th">'+(th.length?th.map(l=>'<div class="msg '+(l.dir==="in"?"c":l.dir==="bot"?"b":"a")+'"><div class="mute">'+esc((l.dir==="in"?(cv?cv.name:"Khách"):l.dir==="bot"?"Bot":l.by||"Nhân viên")+" · "+zlHm(l.ts)+(l.ok?"":" · gửi Zalo thất bại"))+"</div>"+esc(l.text)+"</div>").join(""):'<p class="mute">Chưa có tin nhắn.</p>')+'</div>'
-  +'<div class="row"><input id="lv-in" placeholder="Nhân viên trả lời khách đang chọn..." style="flex:1" '+(LV.sel?"":"disabled")+'><button class="b" data-lv="send">Gửi</button></div><p class="mute" id="lv-m"></p></div>'
+  +'<div class="row"><input id="lv-in" placeholder="Nhân viên trả lời khách đang chọn..." style="flex:1" '+(LV.sel?"":"disabled")+'><button class="b" data-lv="send">Gửi</button></div><p class="mute" id="lv-m"></p>'+(LV.sel?'<p><button class="b alt" data-hs="open:'+esc(LV.sel)+'">Xem lịch sử và hồ sơ khách này</button></p>':"")+'</div>'
   +'<div><div class="tw"><table>'+(LV.convs.length?LV.convs.map(c=>'<tr><td><button class="b '+(c.chat_id===LV.sel?"":"alt")+'" data-cv="'+esc(c.chat_id)+'">'+esc(c.name||c.chat_id)+'</button><div class="mute">'+esc(STN[c.state]||c.state)+" · "+zlHm(c.updated)+"</div></tr>").join(""):'<tr><td class="mute">Chưa có khách nhắn.</tr>')+'</table></div>'
   +'<h4>Từ đồng nghĩa</h4><p class="mute">Bot chưa hiểu một cách gọi? Thêm vào đây.</p><input id="al-a" placeholder="Khách hay gọi, VD: hảo hảo gà" style="width:100%"><select id="al-s" style="width:100%;margin-top:6px">'+P.map(p=>'<option value="'+p[0]+'">'+p[0]+" - "+esc(p[1])+"</option>").join("")+'</select><p><button class="b alt" data-lv="alias">Thêm</button></p><p class="mute" id="al-m"></p></div></div></div>';
   const n=$("#lv-in");if(n){n.value=val;if(foc)n.focus()}const b=$("#lv-th");if(b)b.scrollTop=1e5}

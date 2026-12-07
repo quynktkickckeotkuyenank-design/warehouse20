@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS users(username TEXT PRIMARY KEY, pw TEXT, role TEXT, 
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, user TEXT, action TEXT);
 CREATE TABLE IF NOT EXISTS fails(k TEXT, ts REAL);
 CREATE TABLE IF NOT EXISTS aliases(alias TEXT PRIMARY KEY, sku TEXT);
+CREATE TABLE IF NOT EXISTS customers(chat_id TEXT PRIMARY KEY, name TEXT DEFAULT '', phone TEXT DEFAULT '', addr TEXT DEFAULT '', note TEXT DEFAULT '', manual INTEGER DEFAULT 0, updated REAL, updated_by TEXT DEFAULT '');
 """
 
 def conn():
@@ -114,6 +115,7 @@ def add_order(chat, who, phone, addr, items):
     with conn() as c:
         oid = c.execute("INSERT INTO zl_orders(chat_id,who,phone,addr,items,status,created,updated) VALUES(?,?,?,?,?,?,?,?)",
                         (chat, who, phone, addr, json.dumps(items), "Chờ quản lý duyệt", time.time(), time.time())).lastrowid
+    touch_customer(chat, who, phone, addr)
     return oid, "ZL%04d" % oid
 
 def orders():
@@ -134,6 +136,63 @@ def update_order(oid, who, phone, addr, items):
 def set_status(oid, new, expect, by=""):
     with conn() as c:
         return c.execute("UPDATE zl_orders SET status=?,updated=?,approved_by=CASE WHEN ?!='' THEN ? ELSE approved_by END WHERE id=? AND status=?", (new, time.time(), by, by, oid, expect)).rowcount > 0
+
+
+# ---------- Hồ sơ khách Zalo (lịch sử, sửa thông tin, đồng bộ với đơn) ----------
+OPEN_ST = ("Chờ quản lý duyệt", "Đã xác nhận")      # đơn còn đang xử lý: đổi thông tin khách thì đổi theo
+
+def touch_customer(chat, who="", phone="", addr="", force=False, by=""):
+    """Ghi thông tin khách từ đơn. Hồ sơ đã được người sửa tay (manual=1) thì đơn bot tạo sau không ghi đè; force=True là người vừa sửa tay."""
+    with conn() as c:
+        r = c.execute("SELECT * FROM customers WHERE chat_id=?", (chat,)).fetchone()
+        now = time.time()
+        if not r:
+            c.execute("INSERT INTO customers(chat_id,name,phone,addr,manual,updated,updated_by) VALUES(?,?,?,?,?,?,?)", (chat, who or "", phone or "", addr or "", 1 if force else 0, now, by))
+        elif force or not r["manual"]:
+            c.execute("UPDATE customers SET name=COALESCE(NULLIF(?,''),name),phone=COALESCE(NULLIF(?,''),phone),addr=COALESCE(NULLIF(?,''),addr),manual=?,updated=?,updated_by=? WHERE chat_id=?",
+                      (who or "", phone or "", addr or "", 1 if force else r["manual"], now, by or r["updated_by"], chat))
+
+def customer_list():
+    """Mỗi khách một dòng: tên, SĐT, số đơn, tin nhắn gần nhất."""
+    rows = _q("""SELECT v.chat_id, v.name, v.state, v.updated,
+                        COALESCE(NULLIF(cu.name,''), v.name) AS cname, COALESCE(cu.phone,'') AS phone, COALESCE(cu.addr,'') AS addr,
+                        (SELECT COUNT(*) FROM zl_orders o WHERE o.chat_id=v.chat_id) AS n_orders,
+                        (SELECT COUNT(*) FROM chat_log l WHERE l.chat_id=v.chat_id AND l.dir='in') AS n_msgs,
+                        (SELECT text FROM chat_log l WHERE l.chat_id=v.chat_id AND l.dir='in' ORDER BY l.id DESC LIMIT 1) AS last_text
+                 FROM convs v LEFT JOIN customers cu ON cu.chat_id=v.chat_id ORDER BY v.updated DESC LIMIT 300""")
+    return rows
+
+def customer_detail(chat):
+    cv = _q("SELECT chat_id,name,state,updated FROM convs WHERE chat_id=?", (chat,), True)
+    if not cv: return None
+    cu = _q("SELECT * FROM customers WHERE chat_id=?", (chat,), True) or {}
+    orders = [dict(o, items=json.loads(o["items"]), code="ZL%04d" % o["id"]) for o in _q("SELECT * FROM zl_orders WHERE chat_id=? ORDER BY id DESC", (chat,))]
+    last = orders[0] if orders else {}
+    prof = {"name": cu.get("name") or last.get("who") or cv["name"] or "", "phone": cu.get("phone") or last.get("phone") or "",
+            "addr": cu.get("addr") or last.get("addr") or "", "note": cu.get("note") or "", "manual": bool(cu.get("manual")),
+            "updated": cu.get("updated"), "updated_by": cu.get("updated_by") or ""}
+    log = _q("SELECT id,dir,text,ts,ok,by FROM chat_log WHERE chat_id=? ORDER BY id DESC LIMIT 500", (chat,))[::-1]
+    return {"conv": cv, "profile": prof, "orders": orders, "log": log}
+
+def customer_save(chat, name, phone, addr, note, sync, by):
+    """Lưu hồ sơ. sync=True: cập nhật luôn các đơn chưa hoàn thành và bản nháp của bot. Trả về danh sách mã đơn đã đổi."""
+    now = time.time()
+    with conn() as c:
+        c.execute("INSERT INTO customers(chat_id,name,phone,addr,note,manual,updated,updated_by) VALUES(?,?,?,?,?,1,?,?) "
+                  "ON CONFLICT(chat_id) DO UPDATE SET name=excluded.name,phone=excluded.phone,addr=excluded.addr,note=excluded.note,manual=1,updated=excluded.updated,updated_by=excluded.updated_by",
+                  (chat, name, phone, addr, note, now, by))
+        changed = []
+        if sync:
+            for o in c.execute("SELECT id FROM zl_orders WHERE chat_id=? AND status IN (%s)" % ",".join("?" * len(OPEN_ST)), (chat, *OPEN_ST)).fetchall():
+                c.execute("UPDATE zl_orders SET who=?,phone=?,addr=?,updated=? WHERE id=?", (name, phone, addr, now, o["id"]))
+                changed.append("ZL%04d" % o["id"])
+            cv = c.execute("SELECT draft FROM convs WHERE chat_id=?", (chat,)).fetchone()
+            if cv:
+                d = json.loads(cv["draft"] or "{}")
+                if d.get("items") or d.get("phone") or d.get("addr"):      # bot đang giữ bản nháp: dùng thông tin mới cho đơn sau
+                    d.update(who=name, phone=phone, addr=addr)
+                    c.execute("UPDATE convs SET draft=? WHERE chat_id=?", (json.dumps(d), chat))
+    return changed
 
 def audit(user, action):
     _q("INSERT INTO audit(ts,user,action) VALUES(?,?,?)", (time.time(), user, action))
@@ -177,3 +236,4 @@ def purge(days=90):
     cut = time.time() - days * 86400
     _q("DELETE FROM chat_log WHERE ts<?", (cut,)); _q("DELETE FROM seen WHERE ts<?", (cut,)); _q("DELETE FROM fails WHERE ts<?", (time.time() - 86400,))
     _q("UPDATE zl_orders SET phone='',addr='' WHERE updated<? AND status IN ('Đã hoàn thành','Đã từ chối') AND (phone!='' OR addr!='')", (cut,))
+    _q("UPDATE customers SET phone='',addr='' WHERE updated<? AND (phone!='' OR addr!='')", (cut,))

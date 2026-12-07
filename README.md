@@ -31,6 +31,7 @@ warehouse20/
       ├─ 05-theme.js       Nút chế độ sáng / tối
       ├─ 65-livechat.js    Hộp thư Zalo thật (nhiều khách), đồng bộ đơn Zalo, từ đồng nghĩa, tài khoản
       ├─ 60-integrations.js  Nhập token/key, nhận và gửi tin Zalo thật, đồng bộ AppSheet
+      ├─ 67-lichsu.js      Lịch sử Zalo: hồ sơ từng khách, tin nhắn, đơn đã mua, sửa và đồng bộ với đơn
       ├─ 66-algo.js        5 thuật toán tìm đường: BFS, Dijkstra, A*, Bellman-Ford, Floyd-Warshall (đồ thị lối đi của kho)
       ├─ 70-route3d.js     Kho 3D, Picker, lộ trình
       ├─ 80-state.js       Lưu và khôi phục đơn, kho, phiếu (tải lại trang không mất)
@@ -46,6 +47,14 @@ warehouse20/
 6. "Đồng bộ đơn đã xác nhận" gửi đơn sang AppSheet, mỗi mã đơn một lần.
 
 Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp nhân viên". Nhân viên trả lời trong hộp thư thì bot im lặng với khách đó. Bot chưa hiểu một cách gọi thì thêm vào "Từ đồng nghĩa" ở hộp thư.
+
+## Lịch sử Zalo (mục **Lịch sử Zalo** ở thanh bên)
+- Danh sách khách bên trái (tìm theo tên, SĐT hoặc nội dung tin nhắn). Chọn một khách để xem: **hồ sơ** (tên, SĐT, địa chỉ, ghi chú), **khách hay mua**, **bảng đơn đã mua** (từng đơn, món, trạng thái, nơi giao) và **dòng thời gian** gồm tin nhắn khách, bot, nhân viên xen với lúc tạo đơn.
+- **Sửa hồ sơ**: đổi tên/SĐT/địa chỉ/ghi chú rồi bấm Lưu. Tích ô "Cập nhật luôn các đơn chưa hoàn thành" thì mọi đơn đang chờ duyệt hoặc chờ lấy hàng của khách đó, và bản nháp của bot, đổi theo; bảng Đơn hàng và Lộ trình cập nhật trong vài giây. Đơn đã hoàn thành giữ thông tin lúc giao.
+- **Sửa từ phía đơn**: bấm **Sửa đơn** ngay trong lịch sử (hoặc ở mục Đơn hàng), lưu xong hồ sơ khách cũng đổi theo. Đơn có chữ "Khác hồ sơ khách" là đơn có thông tin giao khác với hồ sơ.
+- Hồ sơ do người sửa tay thì đơn bot tạo sau không ghi đè lên. Chưa ai sửa thì hồ sơ tự lấy từ đơn mới nhất của khách.
+- Tin nhắn chỉ xem, không sửa được (là nhật ký thật). SĐT và địa chỉ trong hồ sơ cũng bị xóa sau 90 ngày không cập nhật, giống đơn đã đóng.
+- API: `GET /api/zl/customers`, `GET /api/zl/customer/<chat_id>`, `POST /api/zl/customer/<chat_id>/edit` (đều cần đăng nhập; sửa được ghi vào nhật ký ở trang quản lý). Dữ liệu ở bảng `customers` trong SQLite.
 
 ## Sửa đơn và phiếu
 - Mục **Đơn hàng**, **Nhập kho**, **Xuất kho** đều có nút **Sửa**; lưu xong dữ liệu tự ghi lên máy chủ ngay.
@@ -76,6 +85,8 @@ Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp
 
 ## Chia việc cho Picker
 - **Danh sách picker lưu trên máy chủ:** thêm, **sửa tên** hoặc xóa picker ở mục Picker là lưu ngay, mở từ máy khác hoặc tải lại trang vẫn còn, không mất. Thống kê của picker giữ nguyên khi đổi tên.
+- **Link của picker chỉ hiện việc cần làm**: danh sách mặt hàng theo thứ tự lấy, mỗi dòng ghi số thứ tự, mã, tên, **số lượng to**, khu/tầng/vị trí và khối lượng; chạm vào dòng để đánh dấu ✓ (có thanh tiến độ, tải lại trang vẫn giữ dấu). Không hiện đường đi; muốn xem thì bấm "Xem sơ đồ đường đi trong kho". Mở link **không cần đăng nhập** (dữ liệu nằm trong chính link, không gọi máy chủ), picker không thấy đơn, khách hàng hay KPI.
+- **Lộ trình của quản lý (3D)**: mỗi picker một màu đậm khác hẳn nhau (xanh dương, cam, xanh lá, tím, đỏ hồng, đen). Đường đi vẽ thành dải dày có viền tối và mũi tên trắng, các picker đi chung lối thì mỗi người một làn. Thùng cần lấy tô đúng màu picker kèm nhãn số thứ tự + mã + số lượng; thùng không liên quan nhạt đi.
 - Mỗi picker mang tối đa **5 kg** (sửa ở ô "Tối đa kg / picker" trong trang Lộ trình 3D). Đơn nhẹ hơn thì 1 picker; nặng hơn thì hệ thống tự chia thêm picker, chia đều, các picker đi lấy **cùng lúc**.
 - Một mặt hàng nhiều cái có thể chia cho nhiều picker (ví dụ 2 bao gạo 5 kg: mỗi picker 1 bao). Mỗi picker có link riêng chỉ chứa phần của mình.
 - Tích chọn các picker sẵn sàng (không còn giới hạn 3). Nếu số picker sẵn sàng không đủ, web báo cần thêm bao nhiêu người.
