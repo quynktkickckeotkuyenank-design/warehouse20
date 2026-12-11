@@ -1,5 +1,6 @@
 /* Kết nối đèn mô hình (Arduino Uno qua USB) cho bất kỳ trang nào của web.
-   Dùng: <script src="/static/js/den_arduino.js"></script>
+   Dùng: <script src="js/den_arduino.js"></script> rồi gọi Den.ketNoi().
+   Nạp kèm arduino/den_ke/den_ke.ino (Uno tự reset khi mở cổng, gửi "READY", bấm nút gửi "BTN <o>").
    Chỉ chạy trên Chrome/Edge máy tính, trang https hoặc localhost. */
 const Den = (() => {
   let writer = null;
@@ -11,7 +12,7 @@ const Den = (() => {
   async function ketNoi() {
     if (!("serial" in navigator)) { alert("Dùng Chrome hoặc Edge trên máy tính để kết nối đèn."); return false; }
     const port = await navigator.serial.requestPort();      // hiện hộp chọn cổng COM
-    await port.open({ baudRate: 115200 });
+    await port.open({ baudRate: 9600 });   // khớp Serial.begin(9600) trong den_ke.ino và 72-den-ke.js
     const enc = new TextEncoderStream(); enc.readable.pipeTo(port.writable); writer = enc.writer;
     const dec = new TextDecoderStream(); port.readable.pipeTo(dec.writable);
     docLienTuc(dec.readable.getReader());

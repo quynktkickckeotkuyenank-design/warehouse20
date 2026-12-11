@@ -8,9 +8,11 @@ set ALLOW_DEV=1
 set INSECURE_COOKIE=1
 set ADMIN_USER=admin
 set ADMIN_PASSWORD=123456
+set LTP_BRIDGE_TOKEN=warehouse20-local
 echo.
 echo  Smart Warehouse dang chay tai: http://localhost:5000
 echo  Dang nhap: admin / 123456
+echo  Light-to-Pick Local Bridge token: warehouse20-local (doi ca o local_bridge/config.json neu muon doi)
 echo  Dong cua so nay la tat web.
 echo.
 start "" http://localhost:5000

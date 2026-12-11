@@ -1,0 +1,7 @@
+{
+  "wms_url": "http://localhost:5000",
+  "bridge_token": "warehouse20-local",
+  "arduino_port": "",
+  "baud": 9600,
+  "poll_seconds": 1.0
+}

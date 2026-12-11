@@ -5,6 +5,7 @@ from functools import wraps
 from flask import Flask, jsonify, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 from integrations import appsheet, auto_reply, bot, store, zalo_bot
+import light_to_pick as ltp
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 if not os.environ.get("SECRET_KEY") and os.environ.get("ALLOW_DEV") != "1":
@@ -333,6 +334,125 @@ def backup_restore():
     store.put("app_state", s)
     store.audit(session["user"], "khôi phục dữ liệu từ bản sao lưu")
     return jsonify(ok=True)
+
+# ---------- Light-to-Pick: web / Local Bridge / Arduino ----------
+# Máy chủ đám mây không cắm USB được: Local Bridge trên laptop (local_bridge/agent.py)
+# giữ cổng Serial, đọc trạng thái mong muốn ở đây và chuyển sự kiện nút bấm về đây.
+# Mọi xác nhận đều kiểm tra tại máy chủ (đúng phiên, đúng đơn, đúng LED, chống trùng) rồi mới tính.
+def _ltp_session():
+    return store.get("ltp_session") or None
+
+def _ltp_order(code):
+    state = store.get("app_state") or {}
+    return next((o for o in (state.get("ORD") or []) if isinstance(o, dict) and o.get("c") == code), None)
+
+def _ltp_save(sess):
+    store.put("ltp_session", sess or {})
+    if sess and sess.get("status") == "COMPLETED":
+        store.put("ltp_last_completed", sess)   # giữ bản sao phiên vừa xong kể cả sau khi STOP
+
+def _bridge_guard():
+    if not os.environ.get("LTP_BRIDGE_TOKEN"):
+        return err("Máy chủ chưa đặt LTP_BRIDGE_TOKEN — Local Bridge chưa được phép kết nối", 503)
+    if not hmac.compare_digest(request.headers.get("X-Bridge-Token", ""), os.environ["LTP_BRIDGE_TOKEN"]):
+        return err("Sai bridge token", 401)
+    return None
+
+@app.get("/api/ltp/status")
+@auth()
+def ltp_status():
+    b = store.get("ltp_bridge") or {}
+    fresh = bool(b.get("last_seen") and time.time() - b["last_seen"] < 12)
+    return jsonify(ok=True, csrf=session["csrf"], bridge_connected=fresh,
+                   arduino_connected=bool(fresh and b.get("arduino_connected")),
+                   bridge={"port": b.get("port", ""), "last_seen": b.get("last_seen")} if b else {},
+                   session=_ltp_session(), progress=ltp.progress(_ltp_session()))
+
+@app.get("/api/ltp/mapping")
+@auth()
+def ltp_mapping():
+    return jsonify(ok=True, rows=ltp.mapping_rows(), led_count=ltp.LED_COUNT)
+
+@app.post("/api/ltp/start")
+@auth()
+def ltp_start():
+    j = request.get_json(silent=True) or {}
+    code = str(j.get("order_code") or j.get("order_id") or j.get("code") or "").strip()
+    order = _ltp_order(code)
+    if not order: return err("Không thấy đơn %s trên máy chủ (đơn mới tạo ở tab khác có thể chưa lưu)" % (code or "?"), 404)
+    if order.get("st") != "Đã xác nhận":
+        return err("Đơn %s đang ở trạng thái '%s'; chỉ đơn Đã xác nhận mới bắt đầu lấy đèn được" % (code, order.get("st", "")), 409)
+    cur = _ltp_session()
+    if cur and cur.get("status") == "PICKING":
+        if cur.get("order_id") == code: return jsonify(ok=True, session=cur, progress=ltp.progress(cur))   # bấm lại cùng đơn = tiếp tục phiên cũ
+        return err("Đang thực hiện đơn %s. Bấm STOP/RESET trước khi lấy đơn khác" % cur.get("order_id"), 409)
+    try: sess = ltp.build_session(order, session["user"])
+    except ValueError as e: return err(str(e))
+    _ltp_save(sess)
+    store.audit(session["user"], "LTP start %s (%d món, %d món có đèn)" % (code, len(sess["items"]), ltp.progress(sess)["mapped_total"]))
+    return jsonify(ok=True, session=sess, progress=ltp.progress(sess))
+
+@app.post("/api/ltp/stop")
+@app.post("/api/ltp/reset")
+@auth()
+def ltp_stop():
+    cur = _ltp_session()
+    if cur: store.audit(session["user"], "LTP stop %s (%s)" % (cur.get("order_id", "?"), cur.get("status", "")))
+    _ltp_save(None)
+    return jsonify(ok=True, session=None, progress=ltp.progress(None))
+
+@app.post("/api/ltp/pick")
+@auth()
+def ltp_pick_web():
+    """Xác nhận trên web (dùng cho SKU không có đèn vật lý, hoặc khi không có Local Bridge)."""
+    j = request.get_json(silent=True) or {}
+    sess = _ltp_session()
+    ok, reason, item = ltp.apply_pick(sess, sku=str(j.get("sku", "")).strip() or None,
+                                      order_id=str(j.get("order_id", "")).strip() or None,
+                                      source="web", by=session["user"])
+    if not ok and reason != "already_picked":
+        return err({"no_session": "Chưa có phiên Light-to-Pick nào đang chạy",
+                    "stale_order": "Đơn này không khớp phiên đang lấy hàng"}.get(reason, "Không xác nhận được: " + reason), 409)
+    if ok:
+        _ltp_save(sess)
+        store.audit(session["user"], "LTP web-pick %s đơn %s" % (item["sku"], sess["order_id"]))
+        if sess["status"] == "COMPLETED": store.audit(session["user"], "LTP completed %s" % sess["order_id"])
+    return jsonify(ok=True, accepted=ok, duplicate=reason == "already_picked", reason=reason,
+                   session=sess, progress=ltp.progress(sess))
+
+@app.post("/api/ltp/bridge/heartbeat")
+def ltp_bridge_heartbeat():
+    g = _bridge_guard()
+    if g: return g
+    j = request.get_json(silent=True) or {}
+    store.put("ltp_bridge", {"last_seen": time.time(), "arduino_connected": bool(j.get("arduino_connected")),
+                             "port": str(j.get("port", ""))[:40], "bridge_id": str(j.get("bridge_id", ""))[:60]})
+    return jsonify(ok=True, server_time=time.time())
+
+@app.get("/api/ltp/bridge/desired")
+def ltp_bridge_desired():
+    g = _bridge_guard()
+    if g: return g
+    return jsonify(ok=True, generated_at=time.time(), **ltp.desired_leds(_ltp_session()))
+
+@app.post("/api/ltp/bridge/event")
+def ltp_bridge_event():
+    g = _bridge_guard()
+    if g: return g
+    j = request.get_json(silent=True) or {}
+    if j.get("event") != "PICK_CONFIRMED" or not (j.get("sku") or j.get("led_id")):
+        return err("Sự kiện không hợp lệ (cần event=PICK_CONFIRMED kèm sku/led_id)")
+    sess = _ltp_session()
+    ok, reason, item = ltp.apply_pick(sess, sku=j.get("sku"), led_id=j.get("led_id"),
+                                      order_id=j.get("order_id"), session_id=j.get("session_id"),
+                                      source="physical", by="bridge")
+    if ok:
+        _ltp_save(sess)
+        store.audit("bridge", "LTP picked %s LED%s đơn %s" % (item["sku"], item.get("led_id"), sess["order_id"]))
+        if sess["status"] == "COMPLETED": store.audit("bridge", "LTP completed %s" % sess["order_id"])
+    # Sự kiện sai đơn / đã xác nhận rồi vẫn trả 200: bridge đã xử lý xong, không thử lại vô hạn.
+    return jsonify(ok=True, accepted=ok, reason=reason, duplicate=reason == "already_picked",
+                   session_status=(sess or {}).get("status"), progress=ltp.progress(sess))
 
 # ---------- AppSheet (quản lý) ----------
 @app.post("/api/appsheet/config")

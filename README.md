@@ -10,6 +10,16 @@ warehouse20/
 ├─ render.yaml           Cấu hình deploy Render (web service + ổ đĩa giữ dữ liệu)
 ├─ manager/
 │  └─ manager.html         Trang riêng của quản lý: thêm admin, khóa/mở khóa, đặt lại mật khẩu, xem nhật ký (nằm ngoài web/ nên không mở được bằng tên file)
+├─ arduino/
+│  ├─ den_ke/den_ke.ino    Firmware Arduino Uno v2: 20 pixel WS2811 chuỗi DATA + 20 nút ma trận 4x5, JSON qua USB 9600
+│  └─ README.md            Điện áp/nguồn WS2811, đấu dây LED+nút, nạp firmware, giao thức JSON, tự kiểm tra
+├─ local_bridge/
+│  ├─ agent.py             Local Bridge trên laptop: giữ cổng COM (pyserial), poll máy chủ, dịch lệnh đèn/sự kiện nút
+│  ├─ config.example.json  Mẫu cấu hình bridge (copy thành config.json, file này chứa token thật nên không lên GitHub)
+│  ├─ run_bridge.bat       Chạy bridge trên Windows bằng hai cú bấm
+│  └─ README.md            Sơ đồ kiến trúc, cài đặt Windows, chạy thử đơn thật, xử lý lỗi kết nối
+├─ light_to_pick.py        Mapping SKU<->LED/Button (20 vị trí) + máy trạng thái phiên lấy đèn phía máy chủ
+├─ tests/                  unittest: mapping/phiên (chống trùng, sai đơn) + API LTP qua Flask test_client
 ├─ integrations/
 │  ├─ zalo_bot.py          Gọi Zalo Bot API (getMe, sendMessage, setWebhook...)
 │  ├─ appsheet.py          Gọi AppSheet API v2 (Find, Add)
@@ -34,6 +44,8 @@ warehouse20/
       ├─ 67-lichsu.js      Lịch sử Zalo: hồ sơ từng khách, tin nhắn, đơn đã mua, sửa và đồng bộ với đơn
       ├─ 66-algo.js        5 thuật toán tìm đường: BFS, Dijkstra, A*, Bellman-Ford, Floyd-Warshall (đồ thị lối đi của kho)
       ├─ 70-route3d.js     Kho 3D, Picker, lộ trình
+       ├─ 72-den-ke.js      Đèn kệ nối thẳng USB bằng Web Serial (dự phòng)
+       ├─ 73-light-to-pick.js Panel Light-to-Pick qua Local Bridge: START/STOP, CONNECTED, tiến độ, mapping
       ├─ 80-state.js       Lưu và khôi phục đơn, kho, phiếu (tải lại trang không mất)
       └─ 99-nav.js         Điều hướng, khởi động
 ```
@@ -92,6 +104,16 @@ Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp
 - Tích chọn các picker sẵn sàng (không còn giới hạn 3). Nếu số picker sẵn sàng không đủ, web báo cần thêm bao nhiêu người.
 
 Kho mô hình: 100 SKU chia 5 khu (A: lương thực khô, B: đồ hộp và đồ khô, C: gia vị và dầu ăn, D: đồ uống, E: bánh kẹo và gia dụng), mỗi khu 5 vị trí x 4 tầng. Hàng nặng ở tầng thấp, hàng bán chạy gần cửa vào. Khối lượng từng SKU là số giả lập, dùng để chia việc cho nhiều Picker (xe đẩy 30 kg).
+
+## Đèn kệ Arduino (Light-to-Pick)
+
+Phần cứng: Arduino Uno/Nano + **20 pixel WS2811** nối chuỗi DATA (mỗi pixel một vị trí SKU, nguồn rời đúng điện áp nhãn pixel, mass chung — xem `arduino/README.md`) + 20 nút bấm nối ma trận 4 hàng × 5 cột. Firmware: `arduino/den_ke/den_ke.ino` v2 (NeoPixel `NEO_RGB + NEO_KHZ800`), giao tiếp JSON lines qua USB 9600; vẫn hiểu lệnh cũ `L…`/`ON/OFF/CLR/TEST` của 2 file web cũ.
+
+Kiến trúc chính: panel **Light-to-Pick** ở trang Lộ trình 3D (`web/js/73-light-to-pick.js`) → API máy chủ `/api/ltp/*` (phiên lấy đèn lưu trong SQLite, `light_to_pick.py`) → **Local Bridge** trên laptop (`local_bridge/agent.py`, pyserial) → Arduino → WS2811 + nút. Lý do cần bridge: Flask trên Render/PythonAnywhere không chạm được USB; bridge chủ động gọi ra máy chủ bằng bridge token (`LTP_BRIDGE_TOKEN`, đặt ở môi trường máy chủ và `local_bridge/config.json`), polling trạng thái đèn mỗi giây và chuyển `PICK_CONFIRMED` về máy chủ. Chạy bridge theo `local_bridge/README.md`; máy chủ chạy local bằng `chay_offline.bat` đã đặt sẵn token mặc định `warehouse20-local`.
+
+Cách dùng: mở panel, chọn đơn **Đã xác nhận**, bấm **START PICKING** — đèn tại đúng các ô của đơn sáng (nhiều đèn cùng lúc); lấy hàng xong bấm nút vật lý ở ô đó thì đèn tắt, máy chủ ghi PICKED (có giờ, chống trùng và chống nhầm đơn/SKU ở cả firmware lẫn máy chủ) và panel tự cập nhật. Hết mọi SKU trong đơn thì hiện **PICKING COMPLETED**; nút **STOP/RESET** tắt hết giữa chừng. Chỉ 20 SKU đầu danh mục (HK001–HK020 ↔ LED01–LED20 ↔ BUTTON01–BUTTON20, xem bảng trong panel hoặc `GET /api/ltp/mapping`) mới có đèn vật lý — các SKU khác của kho 100 SKU vẫn lấy hàng ảo trên web và xác nhận bằng nút **Đã lấy** trong panel. Bảng mapping mở rộng bằng `LED_COUNT` ở `light_to_pick.py` + `SO_LED` trong firmware.
+
+Chế độ dự phòng: nối thẳng USB từ trình duyệt Chrome/Edge bằng thẻ **Kết nối đèn kệ** (`web/js/72-den-ke.js`, Web Serial) như trước — dùng khi không chạy Local Bridge, nhưng hai chế độ dùng chung một cổng COM nên chỉ bật một. Giới hạn chung: đèn vật lý chỉ chạy ở laptop cắm Arduino; điện thoại của picker vẫn dùng luồng link riêng như cũ.
 
 Lưu dữ liệu: chạy qua máy chủ thì đơn, kho, phiếu, tin nhắn lưu trên máy chủ (cần đăng nhập). Mở thẳng file thì lưu trong trình duyệt. Đơn xuất kho xong chuyển sang "Đã hoàn thành". Nút "Xóa đơn, phiếu..." ở trang KPI để về dữ liệu ban đầu.
 
