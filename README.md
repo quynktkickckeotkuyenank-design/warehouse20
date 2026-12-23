@@ -11,7 +11,7 @@ warehouse20/
 ├─ manager/
 │  └─ manager.html         Trang riêng của quản lý: thêm admin, khóa/mở khóa, đặt lại mật khẩu, xem nhật ký (nằm ngoài web/ nên không mở được bằng tên file)
 ├─ arduino/
-│  ├─ den_ke/den_ke.ino    Firmware Arduino Uno v2: 20 pixel WS2811 chuỗi DATA + 20 nút ma trận 4x5, JSON qua USB 9600
+│  ├─ den_ke/den_ke.ino    Firmware Arduino Uno v2.2: 30 pixel WS2811 chuỗi DATA + 30 nút ma trận 6x5, JSON qua USB 9600, hỗ trợ nhiều đơn đồng thời
 │  └─ README.md            Điện áp/nguồn WS2811, đấu dây LED+nút, nạp firmware, giao thức JSON, tự kiểm tra
 ├─ local_bridge/
 │  ├─ agent.py             Local Bridge trên laptop: giữ cổng COM (pyserial), poll máy chủ, dịch lệnh đèn/sự kiện nút
@@ -89,7 +89,7 @@ Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp
 - Tin nhắn chat quá 90 ngày bị xóa, SĐT và địa chỉ của đơn đã đóng quá 90 ngày bị xóa.
 
 ## Thuật toán lộ trình Picker
-- Kho được vẽ thành đồ thị lối đi (mỗi khu một lối dọc, hai đường ngang trước và sau). Picker chỉ đi theo lối đi.
+- Kho được vẽ thành đồ thị lối đi (mỗi hàng kệ của mô hình lộ trình một lối dọc, hai đường ngang trước và sau). Picker chỉ đi theo lối đi. Riêng mô hình 3D ở trang Lộ trình xếp 100 SKU thành **10 hàng × 2 tầng × 5 ô** theo thứ tự HK001–HK100 (chỉ đổi cách vẽ; dữ liệu kho Khu/Tầng/Vị trí giữ nguyên).
 - Ở trang **Lộ trình 3D**, ô "Thuật toán tìm đường" chọn 1 trong 5: **Dijkstra** (mặc định), **A\***, **BFS**, **Bellman-Ford**, **Floyd-Warshall**. Chọn xong web tính lại lộ trình và các picker chạy theo đường đó.
 - Thứ tự ghé các điểm: chọn điểm gần nhất tiếp theo (Nearest Neighbor). Thuật toán tìm đường dùng để đi giữa từng cặp điểm.
 - Nút **So sánh 5 thuật toán** chạy cả 5 trên cùng lộ trình: bảng quãng đường, số bước xử lý, thời gian. Vì kho là mạng lối đi nên cả 5 ra cùng quãng đường ngắn nhất (đã kiểm tra mọi cặp nút), khác nhau ở số bước.
@@ -97,7 +97,7 @@ Khách có thể nhắn ở mọi bước: "hủy", "sửa", "xem đơn", "gặp
 
 ## Chia việc cho Picker
 - **Danh sách picker lưu trên máy chủ:** thêm, **sửa tên** hoặc xóa picker ở mục Picker là lưu ngay, mở từ máy khác hoặc tải lại trang vẫn còn, không mất. Thống kê của picker giữ nguyên khi đổi tên.
-- **Link của picker chỉ hiện việc cần làm**: danh sách mặt hàng theo thứ tự lấy, mỗi dòng ghi số thứ tự, mã, tên, **số lượng to**, khu/tầng/vị trí và khối lượng; chạm vào dòng để đánh dấu ✓ (có thanh tiến độ, tải lại trang vẫn giữ dấu). Không hiện đường đi; muốn xem thì bấm "Xem sơ đồ đường đi trong kho". Mở link **không cần đăng nhập** (dữ liệu nằm trong chính link, không gọi máy chủ), picker không thấy đơn, khách hàng hay KPI.
+- **Link của picker chỉ hiện việc cần làm**: danh sách mặt hàng theo thứ tự lấy, mỗi dòng ghi số thứ tự, mã, tên, **số lượng to**, khu/tầng/vị trí và khối lượng; chạm vào dòng để đánh dấu ✓ (có thanh tiến độ, tải lại trang vẫn giữ dấu). Không hiện đường đi; muốn xem thì bấm "Xem sơ đồ đường đi trong kho". Mở link **không cần đăng nhập** (danh sách việc nằm trong link để mở nhanh; khi điện thoại tới được máy chủ qua IP LAN/Render, chạm đánh dấu sẽ đồng bộ lên máy chủ để tắt đèn Light-to-Pick), picker không thấy đơn, khách hàng hay KPI.
 - **Lộ trình của quản lý (3D)**: mỗi picker một màu đậm khác hẳn nhau (xanh dương, cam, xanh lá, tím, đỏ hồng, đen). Đường đi vẽ thành dải dày có viền tối và mũi tên trắng, các picker đi chung lối thì mỗi người một làn. Thùng cần lấy tô đúng màu picker kèm nhãn số thứ tự + mã + số lượng; thùng không liên quan nhạt đi.
 - Mỗi picker mang tối đa **5 kg** (sửa ở ô "Tối đa kg / picker" trong trang Lộ trình 3D). Đơn nhẹ hơn thì 1 picker; nặng hơn thì hệ thống tự chia thêm picker, chia đều, các picker đi lấy **cùng lúc**.
 - Một mặt hàng nhiều cái có thể chia cho nhiều picker (ví dụ 2 bao gạo 5 kg: mỗi picker 1 bao). Mỗi picker có link riêng chỉ chứa phần của mình.
@@ -107,11 +107,11 @@ Kho mô hình: 100 SKU chia 5 khu (A: lương thực khô, B: đồ hộp và đ
 
 ## Đèn kệ Arduino (Light-to-Pick)
 
-Phần cứng: Arduino Uno/Nano + **20 pixel WS2811** nối chuỗi DATA (mỗi pixel một vị trí SKU, nguồn rời đúng điện áp nhãn pixel, mass chung — xem `arduino/README.md`) + 20 nút bấm nối ma trận 4 hàng × 5 cột. Firmware: `arduino/den_ke/den_ke.ino` v2 (NeoPixel `NEO_RGB + NEO_KHZ800`), giao tiếp JSON lines qua USB 9600; vẫn hiểu lệnh cũ `L…`/`ON/OFF/CLR/TEST` của 2 file web cũ.
+Phần cứng: Arduino Uno/Nano + **30 pixel WS2811** nối chuỗi DATA (mỗi pixel một vị trí SKU, nguồn rời đúng điện áp nhãn pixel, mass chung — xem `arduino/README.md`) + 30 nút bấm nối ma trận 6 hàng × 5 cột. Firmware: `arduino/den_ke/den_ke.ino` v2.2 (NeoPixel `NEO_RGB + NEO_KHZ800`, hỗ trợ nhiều đơn đồng thời), giao tiếp JSON lines qua USB 9600; vẫn hiểu lệnh cũ `L…`/`ON/OFF/CLR/TEST` của 2 file web cũ.
 
 Kiến trúc chính: panel **Light-to-Pick** ở trang Lộ trình 3D (`web/js/73-light-to-pick.js`) → API máy chủ `/api/ltp/*` (phiên lấy đèn lưu trong SQLite, `light_to_pick.py`) → **Local Bridge** trên laptop (`local_bridge/agent.py`, pyserial) → Arduino → WS2811 + nút. Lý do cần bridge: Flask trên Render/PythonAnywhere không chạm được USB; bridge chủ động gọi ra máy chủ bằng bridge token (`LTP_BRIDGE_TOKEN`, đặt ở môi trường máy chủ và `local_bridge/config.json`), polling trạng thái đèn mỗi giây và chuyển `PICK_CONFIRMED` về máy chủ. Chạy bridge theo `local_bridge/README.md`; máy chủ chạy local bằng `chay_offline.bat` đã đặt sẵn token mặc định `warehouse20-local`.
 
-Cách dùng: mở panel, chọn đơn **Đã xác nhận**, bấm **START PICKING** — đèn tại đúng các ô của đơn sáng (nhiều đèn cùng lúc); lấy hàng xong bấm nút vật lý ở ô đó thì đèn tắt, máy chủ ghi PICKED (có giờ, chống trùng và chống nhầm đơn/SKU ở cả firmware lẫn máy chủ) và panel tự cập nhật. Hết mọi SKU trong đơn thì hiện **PICKING COMPLETED**; nút **STOP/RESET** tắt hết giữa chừng. Chỉ 20 SKU đầu danh mục (HK001–HK020 ↔ LED01–LED20 ↔ BUTTON01–BUTTON20, xem bảng trong panel hoặc `GET /api/ltp/mapping`) mới có đèn vật lý — các SKU khác của kho 100 SKU vẫn lấy hàng ảo trên web và xác nhận bằng nút **Đã lấy** trong panel. Bảng mapping mở rộng bằng `LED_COUNT` ở `light_to_pick.py` + `SO_LED` trong firmware.
+Cách dùng: mở panel, chọn đơn **Đã xác nhận**, bấm **START PICKING** — đèn tại đúng các ô của đơn sáng (nhiều đèn cùng lúc). Có thể mở **nhiều đơn đồng thời** (tối đa 10): mỗi đơn một thẻ riêng trên panel, đèn của các đơn sáng cùng lúc trên mô hình, nút **STOP đơn này** chỉ dừng một đơn, **STOP ALL** dừng hết; lấy hàng xong bấm nút vật lý ở ô đó thì đèn tắt, máy chủ ghi PICKED đúng cho đơn/SKU của ô đó (có giờ, chống trùng và chống nhầm đơn/SKU ở cả firmware lẫn máy chủ) và panel tự cập nhật. Hết mọi SKU trong một đơn thì thẻ đó hiện **PICKING COMPLETED**, các đơn khác vẫn chạy tiếp. Chỉ 20 vị trí trên mô hình mới có đèn vật lý (Kệ 1: HK001–HK010 thuộc Khu A ↔ LED01–LED10; Kệ 2: HK021–HK030 thuộc Khu B ↔ LED11–LED20; Kệ 3: HK041–HK050 thuộc Khu C ↔ LED21–LED30, xem bảng trong panel hoặc `GET /api/ltp/mapping`) — lấy hàng ở Khu A hay Khu B đều thể hiện trực tiếp trên mô hình — các SKU khác của kho 100 SKU vẫn lấy hàng ảo trên web và xác nhận bằng nút **Đã lấy** trong panel. Bảng mapping mở rộng bằng `LED_COUNT` ở `light_to_pick.py` + `SO_LED` trong firmware.
 
 Chế độ dự phòng: nối thẳng USB từ trình duyệt Chrome/Edge bằng thẻ **Kết nối đèn kệ** (`web/js/72-den-ke.js`, Web Serial) như trước — dùng khi không chạy Local Bridge, nhưng hai chế độ dùng chung một cổng COM nên chỉ bật một. Giới hạn chung: đèn vật lý chỉ chạy ở laptop cắm Arduino; điện thoại của picker vẫn dùng luồng link riêng như cũ.
 
@@ -156,3 +156,4 @@ git branch -M main
 git remote add origin https://github.com/quynktkickckeotkuyenank-design/warehouse20.git
 git push -u origin main
 ```
+# simulation
